@@ -2,7 +2,7 @@
 /**
  * Sidebar widget.
  *
- * @package HorizontalScrollingAnnouncement
+ * @package HSAM
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -10,18 +10,18 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Widget showing the scrolling ticker for one group.
  */
-class HSA_Widget extends WP_Widget {
+class HSAM_Widget extends WP_Widget {
 
 	/**
-	 * Constructor. The ID base "HorizontalScrolling" is kept so existing widgets survive the update.
+	 * Constructor.
 	 */
 	public function __construct() {
 		parent::__construct(
-			'HorizontalScrolling',
-			__( 'Horizontal Scrolling', 'horizontal-scrolling-announcement' ),
+			'hsam_ticker',
+			__( 'Scrolling Announcement (Modernized)', 'horizontal-scrolling-announcement-modernized' ),
 			array(
-				'classname'             => 'widget_text hsa-widget',
-				'description'           => __( 'Horizontal scrolling announcement', 'horizontal-scrolling-announcement' ),
+				'classname'             => 'widget_text hsam-widget',
+				'description'           => __( 'Horizontal scrolling announcement', 'horizontal-scrolling-announcement-modernized' ),
 				'show_instance_in_rest' => true,
 			)
 		);
@@ -42,7 +42,7 @@ class HSA_Widget extends WP_Widget {
 		if ( '' !== (string) $title ) {
 			echo $args['before_title'] . esc_html( $title ) . $args['after_title'];
 		}
-		echo hsa_shortcode(
+		echo hsam_shortcode(
 			array(
 				'group'        => $instance['group'],
 				'scrollamount' => $instance['scrollamount'],
@@ -81,10 +81,10 @@ class HSA_Widget extends WP_Widget {
 	public function form( $instance ) {
 		$instance = wp_parse_args( (array) $instance, $this->defaults() );
 		$fields   = array(
-			'title'        => __( 'Title', 'horizontal-scrolling-announcement' ),
-			'scrollamount' => __( 'Scroll amount (empty = default)', 'horizontal-scrolling-announcement' ),
-			'scrolldelay'  => __( 'Scroll delay (empty = default)', 'horizontal-scrolling-announcement' ),
-			'group'        => __( 'Group (empty = all groups)', 'horizontal-scrolling-announcement' ),
+			'title'        => __( 'Title', 'horizontal-scrolling-announcement-modernized' ),
+			'scrollamount' => __( 'Scroll amount (empty = default)', 'horizontal-scrolling-announcement-modernized' ),
+			'scrolldelay'  => __( 'Scroll delay (empty = default)', 'horizontal-scrolling-announcement-modernized' ),
+			'group'        => __( 'Group (empty = all groups)', 'horizontal-scrolling-announcement-modernized' ),
 		);
 		foreach ( $fields as $key => $label ) {
 			printf(
@@ -97,11 +97,11 @@ class HSA_Widget extends WP_Widget {
 		}
 		?>
 		<p>
-			<label for="<?php echo esc_attr( $this->get_field_id( 'direction' ) ); ?>"><?php esc_html_e( 'Direction', 'horizontal-scrolling-announcement' ); ?></label>
+			<label for="<?php echo esc_attr( $this->get_field_id( 'direction' ) ); ?>"><?php esc_html_e( 'Direction', 'horizontal-scrolling-announcement-modernized' ); ?></label>
 			<select class="widefat" id="<?php echo esc_attr( $this->get_field_id( 'direction' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'direction' ) ); ?>">
-				<option value=""><?php esc_html_e( 'Default', 'horizontal-scrolling-announcement' ); ?></option>
-				<option value="left" <?php selected( $instance['direction'], 'left' ); ?>><?php esc_html_e( 'Right to left', 'horizontal-scrolling-announcement' ); ?></option>
-				<option value="right" <?php selected( $instance['direction'], 'right' ); ?>><?php esc_html_e( 'Left to right', 'horizontal-scrolling-announcement' ); ?></option>
+				<option value=""><?php esc_html_e( 'Default', 'horizontal-scrolling-announcement-modernized' ); ?></option>
+				<option value="left" <?php selected( $instance['direction'], 'left' ); ?>><?php esc_html_e( 'Right to left', 'horizontal-scrolling-announcement-modernized' ); ?></option>
+				<option value="right" <?php selected( $instance['direction'], 'right' ); ?>><?php esc_html_e( 'Left to right', 'horizontal-scrolling-announcement-modernized' ); ?></option>
 			</select>
 		</p>
 		<?php

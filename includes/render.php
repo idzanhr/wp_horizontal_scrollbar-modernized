@@ -1,22 +1,23 @@
 <?php
 /**
- * Front-end output: the scrolling ticker and the fixed bars.
+ * Front-end output: the scrolling ticker, automatic placement and fixed bars.
  *
- * @package HorizontalScrollingAnnouncement
+ * @package HSAM
  */
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Register front-end assets. The ticker assets are enqueued when used.
+ * Register front-end assets; they are enqueued only when something is shown.
  */
-function hsa_enqueue_front_assets() {
-	wp_register_style( 'hsa-front', HSA_URL . 'assets/css/front.css', array(), HSA_VERSION );
+function hsam_register_front_assets() {
+	wp_register_style( 'hsam-front', HSAM_URL . 'assets/css/front.css', array(), HSAM_VERSION );
+	wp_register_style( 'hsam-icons', HSAM_URL . 'assets/css/icons.css', array(), HSAM_VERSION );
 	wp_register_script(
-		'hsa-front',
-		HSA_URL . 'assets/js/front.js',
+		'hsam-front',
+		HSAM_URL . 'assets/js/front.js',
 		array(),
-		HSA_VERSION,
+		HSAM_VERSION,
 		array(
 			'in_footer' => true,
 			'strategy'  => 'defer',
@@ -27,65 +28,60 @@ function hsa_enqueue_front_assets() {
 /**
  * Enqueue the front-end assets (safe to call several times).
  */
-function hsa_use_front_assets() {
-	if ( ! wp_style_is( 'hsa-front', 'registered' ) ) {
-		hsa_enqueue_front_assets();
+function hsam_use_front_assets() {
+	if ( ! wp_style_is( 'hsam-front', 'registered' ) ) {
+		hsam_register_front_assets();
 	}
-	wp_enqueue_style( 'hsa-front' );
-	wp_enqueue_script( 'hsa-front' );
+	wp_enqueue_style( 'hsam-front' );
+	wp_enqueue_script( 'hsam-front' );
 }
 
 /**
  * Convert the classic marquee settings into a speed in pixels per second.
- *
- * A marquee moves "scrollamount" pixels every "scrolldelay" milliseconds,
- * and browsers never go faster than one step every 60 ms.
+ * A marquee moves "amount" px every "delay" ms, never faster than every 60 ms.
  *
  * @param int $amount Scroll amount.
  * @param int $delay  Scroll delay in ms.
  * @return int
  */
-function hsa_speed( $amount, $delay ) {
+function hsam_speed( $amount, $delay ) {
 	$amount = max( 1, absint( $amount ) );
 	$delay  = max( 60, absint( $delay ) );
 	return (int) max( 5, round( $amount * 1000 / $delay ) );
 }
 
 /**
- * Output one announcement with its optional link.
+ * One announcement with its optional link.
  *
- * @param object $row    Announcement row.
- * @param string $style  Extra inline style for the link.
+ * @param object $row   Announcement row.
+ * @param string $style Extra inline style for the link.
  * @return string
  */
-function hsa_render_text( $row, $style = '' ) {
-	$text = wp_kses_post( wp_unslash( $row->hsa_text ) );
-	$link = trim( (string) $row->hsa_link );
+function hsam_render_text( $row, $style = '' ) {
+	$text = wp_kses_post( $row->content );
+	$link = trim( (string) $row->link );
 
-	if ( '' === $link || '#' === $link ) {
+	if ( '' === $link ) {
 		return $text;
 	}
-
-	$blank = '_blank' === $row->hsa_target;
 
 	return sprintf(
 		'<a href="%1$s"%2$s%3$s>%4$s</a>',
 		esc_url( $link ),
-		$blank ? ' target="_blank" rel="noopener"' : '',
+		$row->new_tab ? ' target="_blank" rel="noopener"' : '',
 		$style ? ' style="' . esc_attr( $style ) . '"' : '',
 		$text
 	);
 }
 
 /**
- * Shortcode [horizontal-scrolling group="GROUP1" scrollamount="2" scrolldelay="5" direction="left" style=""].
- *
- * Without a group every scrolling group is shown.
+ * Shortcode [hsa-ticker group="GROUP1" scrollamount="2" scrolldelay="5" direction="left" style=""].
+ * Without a group every group is shown.
  *
  * @param array|string $atts Attributes.
  * @return string
  */
-function hsa_shortcode( $atts ) {
+function hsam_shortcode( $atts ) {
 	$atts = shortcode_atts(
 		array(
 			'group'        => '',
@@ -95,41 +91,118 @@ function hsa_shortcode( $atts ) {
 			'style'        => '',
 		),
 		is_array( $atts ) ? $atts : array(),
-		'horizontal-scrolling'
+		'hsa-ticker'
 	);
 
-	$group = sanitize_text_field( $atts['group'] );
-	if ( HSA_FIXED_GROUP === strtolower( $group ) ) {
-		return ''; // Fixed bars are printed in the footer, not by the shortcode.
-	}
-
-	$rows = hsa_get_active( '' === $group ? null : $group );
+	$rows = hsam_get_active( 'scroll', sanitize_text_field( $atts['group'] ) );
 
 	if ( empty( $rows ) ) {
-		$none = hsa_setting( 'hsa_noannouncement' );
-		return '' === $none ? '' : '<div class="hsa-empty">' . wp_kses_post( $none ) . '</div>';
+		$none = hsam_setting( 'empty_text' );
+		return '' === $none ? '' : '<div class="hsam-empty">' . wp_kses_post( $none ) . '</div>';
 	}
 
-	$amount    = '' !== $atts['scrollamount'] ? $atts['scrollamount'] : hsa_setting( 'hsa_scrollamount' );
-	$delay     = '' !== $atts['scrolldelay'] ? $atts['scrolldelay'] : hsa_setting( 'hsa_scrolldelay' );
-	$direction = hsa_pick( '' !== $atts['direction'] ? $atts['direction'] : hsa_setting( 'hsa_direction' ), array( 'left', 'right' ) );
-	$style     = hsa_sanitize_inline_css( '' !== $atts['style'] ? $atts['style'] : hsa_setting( 'hsa_style' ) );
+	$amount    = '' !== $atts['scrollamount'] ? $atts['scrollamount'] : hsam_setting( 'scroll_amount' );
+	$delay     = '' !== $atts['scrolldelay'] ? $atts['scrolldelay'] : hsam_setting( 'scroll_delay' );
+	$direction = hsam_pick( '' !== $atts['direction'] ? $atts['direction'] : hsam_setting( 'direction' ), array( 'left', 'right' ) );
+	$style     = hsam_sanitize_inline_css( '' !== $atts['style'] ? $atts['style'] : hsam_setting( 'style' ) );
 
 	$items = '';
 	foreach ( $rows as $row ) {
-		$items .= '<span class="hsa-ticker__item">' . hsa_render_text( $row ) . '</span>';
+		$items .= '<span class="hsam-ticker__item">' . hsam_render_text( $row ) . '</span>';
 	}
 
-	hsa_use_front_assets();
+	hsam_use_front_assets();
 
 	return sprintf(
-		'<div class="hsa-ticker hsa-ticker--%1$s" data-speed="%2$d" role="marquee" aria-live="off"%3$s><div class="hsa-ticker__track">%4$s</div></div>',
+		'<div class="hsam-ticker hsam-ticker--%1$s" data-speed="%2$d" role="marquee" aria-live="off"%3$s><div class="hsam-ticker__track">%4$s</div></div>',
 		esc_attr( $direction ),
-		hsa_speed( $amount, $delay ),
+		hsam_speed( $amount, $delay ),
 		$style ? ' style="' . esc_attr( $style ) . '"' : '',
 		$items
 	);
 }
+
+/*
+ * ---------------------------------------------------------------------------
+ * Automatic placement (Settings → "Where the ticker appears")
+ * ---------------------------------------------------------------------------
+ */
+
+/**
+ * Hook the ticker into the theme according to the settings.
+ */
+function hsam_register_auto_display() {
+	switch ( hsam_setting( 'auto_mode' ) ) {
+		case 'top':
+			add_action( 'wp_body_open', 'hsam_auto_print', 5 );
+			break;
+		case 'footer':
+			add_action( 'wp_footer', 'hsam_auto_print', 5 );
+			break;
+		case 'before_content':
+		case 'after_content':
+			add_filter( 'the_content', 'hsam_auto_content', 20 );
+			break;
+	}
+}
+
+/**
+ * Whether the automatic ticker applies to the current page.
+ *
+ * @return bool
+ */
+function hsam_auto_applies() {
+	if ( is_admin() || is_feed() || wp_doing_ajax() ) {
+		return false;
+	}
+	$where = hsam_setting( 'auto_where' );
+	if ( 'home' === $where ) {
+		return is_front_page();
+	}
+	if ( 'singular' === $where ) {
+		return is_singular();
+	}
+	return true;
+}
+
+/**
+ * The automatic ticker's HTML.
+ *
+ * @return string
+ */
+function hsam_auto_html() {
+	$html = hsam_shortcode( array( 'group' => hsam_setting( 'auto_group' ) ) );
+	return '' === $html ? '' : '<div class="hsam-auto hsam-auto--' . esc_attr( hsam_setting( 'auto_mode' ) ) . '">' . $html . '</div>';
+}
+
+/**
+ * Print the ticker (top / footer placement).
+ */
+function hsam_auto_print() {
+	if ( hsam_auto_applies() ) {
+		echo hsam_auto_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in hsam_shortcode().
+	}
+}
+
+/**
+ * Add the ticker above or below the main post content.
+ *
+ * @param string $content Post content.
+ * @return string
+ */
+function hsam_auto_content( $content ) {
+	if ( ! is_singular() || ! in_the_loop() || ! is_main_query() || ! hsam_auto_applies() ) {
+		return $content;
+	}
+	$html = hsam_auto_html();
+	return 'before_content' === hsam_setting( 'auto_mode' ) ? $html . $content : $content . $html;
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * Fixed bars
+ * ---------------------------------------------------------------------------
+ */
 
 /**
  * Whether a fixed bar should be shown on the current request.
@@ -137,7 +210,7 @@ function hsa_shortcode( $atts ) {
  * @param array<string,mixed> $o Bar options.
  * @return bool
  */
-function hsa_fixed_bar_visible( array $o ) {
+function hsam_fixed_bar_visible( array $o ) {
 	if ( 'home' === $o['display_on'] && ! is_front_page() ) {
 		return false;
 	}
@@ -163,28 +236,28 @@ function hsa_fixed_bar_visible( array $o ) {
 }
 
 /**
- * Social icon links configured in the settings.
+ * Social icon links from the settings.
  *
- * @return array<string,string> Icon class => URL.
+ * @return array<string,string> Icon name => URL.
  */
-function hsa_social_links() {
+function hsam_social_links() {
 	return array_filter(
 		array(
-			'facebook'     => hsa_setting( 'hsa_fb_page_url' ),
-			'youtube-play' => hsa_setting( 'hsa_youtube_channel_url' ),
-			'twitter'      => hsa_setting( 'hsa_twitter_url' ),
+			'facebook'     => hsam_setting( 'facebook_url' ),
+			'youtube-play' => hsam_setting( 'youtube_url' ),
+			'twitter'      => hsam_setting( 'x_url' ),
 		)
 	);
 }
 
 /**
- * Build the HTML of one fixed bar.
+ * HTML of one fixed bar.
  *
  * @param object              $row Announcement row.
  * @param array<string,mixed> $o   Bar options.
  * @return string
  */
-function hsa_fixed_bar_html( $row, array $o ) {
+function hsam_fixed_bar_html( $row, array $o ) {
 	$style = array(
 		'position:' . $o['position'],
 		$o['location'] . ':0',
@@ -202,16 +275,12 @@ function hsa_fixed_bar_html( $row, array $o ) {
 	}
 	$style = implode( ';', $style ) . ';' . $o['custom_css'];
 
-	$link_style = $o['text_color'] ? 'color:' . $o['text_color'] : '';
-
 	$button = '';
 	if ( '' !== $o['cta_text'] && '' !== $o['cta_link'] ) {
-		$button_style = trim(
-			( $o['button_color'] ? 'background-color:' . $o['button_color'] . ';' : '' ) .
-			( $o['button_text_color'] ? 'color:' . $o['button_text_color'] . ';' : '' )
-		);
-		$button = sprintf(
-			'<a class="hsa-button" href="%1$s"%2$s>%3$s</a>',
+		$button_style = ( $o['button_color'] ? 'background-color:' . $o['button_color'] . ';' : '' ) .
+			( $o['button_text_color'] ? 'color:' . $o['button_text_color'] . ';' : '' );
+		$button       = sprintf(
+			'<a class="hsam-button" href="%1$s"%2$s>%3$s</a>',
 			esc_url( $o['cta_link'] ),
 			$button_style ? ' style="' . esc_attr( $button_style ) . '"' : '',
 			esc_html( $o['cta_text'] )
@@ -219,32 +288,35 @@ function hsa_fixed_bar_html( $row, array $o ) {
 	}
 
 	$social = '';
-	if ( $o['show_social_icons'] ) {
-		$links = hsa_social_links();
-		if ( $links ) {
-			wp_enqueue_style( 'hsa-icons', HSA_URL . 'assets/css/icons.css', array(), HSA_VERSION );
-			$social = '<div class="hsa-social hsa-social--' . esc_attr( $o['social_icons_align'] ) . '">';
-			foreach ( $links as $icon => $url ) {
-				$social .= sprintf(
-					'<a class="hsa-social__link" href="%1$s" target="_blank" rel="noopener"><span class="icon-%2$s" aria-hidden="true"></span><span class="screen-reader-text">%3$s</span></a>',
-					esc_url( $url ),
-					esc_attr( $icon ),
-					esc_html( 'youtube-play' === $icon ? 'YouTube' : ucfirst( $icon ) )
-				);
-			}
-			$social .= '</div>';
+	$links  = $o['show_social_icons'] ? hsam_social_links() : array();
+	if ( $links ) {
+		wp_enqueue_style( 'hsam-icons' );
+		$names  = array(
+			'facebook'     => 'Facebook',
+			'youtube-play' => 'YouTube',
+			'twitter'      => 'X',
+		);
+		$social = '<div class="hsam-social hsam-social--' . esc_attr( $o['social_icons_align'] ) . '">';
+		foreach ( $links as $icon => $url ) {
+			$social .= sprintf(
+				'<a class="hsam-social__link" href="%1$s" target="_blank" rel="noopener"><span class="hsam-icon-%2$s" aria-hidden="true"></span><span class="screen-reader-text">%3$s</span></a>',
+				esc_url( $url ),
+				esc_attr( $icon ),
+				esc_html( $names[ $icon ] )
+			);
 		}
+		$social .= '</div>';
 	}
 
-	$content = hsa_render_text( $row, $link_style );
+	$content = hsam_render_text( $row, $o['text_color'] ? 'color:' . $o['text_color'] : '' );
 	$content = 'before' === $o['cta_position'] ? $button . $content : $content . $button;
 
 	return sprintf(
-		'<div class="hsa-fixed-bar hsa-fixed-bar--%1$s %2$s" style="%3$s" role="region" aria-label="%4$s">%5$s<div class="hsa-fixed-bar__content">%6$s</div></div>',
+		'<div class="hsam-fixed-bar hsam-fixed-bar--%1$s %2$s" style="%3$s" role="region" aria-label="%4$s">%5$s<div class="hsam-fixed-bar__content">%6$s</div></div>',
 		esc_attr( $o['location'] ),
 		esc_attr( $o['css_class'] ),
 		esc_attr( $style ),
-		esc_attr__( 'Announcement', 'horizontal-scrolling-announcement' ),
+		esc_attr__( 'Announcement', 'horizontal-scrolling-announcement-modernized' ),
 		$social,
 		$content
 	);
@@ -253,22 +325,22 @@ function hsa_fixed_bar_html( $row, array $o ) {
 /**
  * Print the fixed bars that apply to the current page (wp_footer).
  */
-function hsa_render_fixed_bars() {
+function hsam_render_fixed_bars() {
 	if ( is_admin() || is_feed() ) {
 		return;
 	}
 
 	$html = '';
-	foreach ( hsa_get_active( HSA_FIXED_GROUP ) as $row ) {
-		$options = hsa_decode_fixed_options( (string) $row->hsa_options );
-		if ( hsa_fixed_bar_visible( $options ) ) {
-			$html .= hsa_fixed_bar_html( $row, $options );
+	foreach ( hsam_get_active( 'fixed' ) as $row ) {
+		$options = hsam_decode_fixed_options( $row->options );
+		if ( hsam_fixed_bar_visible( $options ) ) {
+			$html .= hsam_fixed_bar_html( $row, $options );
 		}
 	}
 
 	if ( '' !== $html ) {
 		// Styles enqueued during wp_footer are printed by WordPress right after.
-		hsa_use_front_assets();
+		hsam_use_front_assets();
 		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts.
 	}
 }

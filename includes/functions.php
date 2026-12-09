@@ -2,55 +2,105 @@
 /**
  * Shared helpers: table access, settings and option handling.
  *
- * @package HorizontalScrollingAnnouncement
+ * @package HSAM
  */
 
 defined( 'ABSPATH' ) || exit;
-
-/**
- * Group name reserved for fixed announcement bars.
- */
-const HSA_FIXED_GROUP = 'fixed';
 
 /**
  * Database table holding the announcements.
  *
  * @return string
  */
-function hsa_table() {
+function hsam_table() {
 	global $wpdb;
-	return $wpdb->prefix . 'hsa_plugin';
+	return $wpdb->prefix . 'hsam_announcements';
 }
 
 /**
- * Global (default) settings with their defaults.
+ * Settings with their defaults.
  *
  * @return array<string,mixed>
  */
-function hsa_default_settings() {
+function hsam_default_settings() {
 	return array(
-		'hsa_title'               => 'Announcement',
-		'hsa_scrollamount'        => 2,
-		'hsa_scrolldelay'         => 5,
-		'hsa_direction'           => 'left',
-		'hsa_style'               => '',
-		'hsa_noannouncement'      => '',
-		'hsa_capability'          => 'manage_options',
-		'hsa_fb_page_url'         => '',
-		'hsa_youtube_channel_url' => '',
-		'hsa_twitter_url'         => '',
+		'scroll_amount' => 2,
+		'scroll_delay'  => 5,
+		'direction'     => 'left',     // left | right.
+		'style'         => '',
+		'empty_text'    => '',
+		'capability'    => 'manage_options',
+		'facebook_url'  => '',
+		'youtube_url'   => '',
+		'x_url'         => '',
+		// How the ticker is placed on the site.
+		'auto_mode'     => 'off',      // off | top | before_content | after_content | footer.
+		'auto_group'    => '',         // '' = all groups.
+		'auto_where'    => 'all',      // all | home | singular.
 	);
 }
 
 /**
- * Read one global setting, falling back to its default.
+ * All settings.
  *
- * @param string $key Option name.
+ * @return array<string,mixed>
+ */
+function hsam_settings() {
+	$saved = get_option( 'hsam_settings', array() );
+	return array_merge( hsam_default_settings(), is_array( $saved ) ? $saved : array() );
+}
+
+/**
+ * One setting.
+ *
+ * @param string $key Setting name.
  * @return mixed
  */
-function hsa_setting( $key ) {
-	$defaults = hsa_default_settings();
-	return get_option( $key, isset( $defaults[ $key ] ) ? $defaults[ $key ] : '' );
+function hsam_setting( $key ) {
+	$settings = hsam_settings();
+	return isset( $settings[ $key ] ) ? $settings[ $key ] : '';
+}
+
+/**
+ * Sanitize the settings array.
+ *
+ * @param array<string,mixed> $in Input.
+ * @return array<string,mixed>
+ */
+function hsam_sanitize_settings( array $in ) {
+	$in     = array_merge( hsam_default_settings(), $in );
+	$amount = absint( $in['scroll_amount'] );
+	$delay  = absint( $in['scroll_delay'] );
+
+	return array(
+		'scroll_amount' => $amount ? min( 999, $amount ) : 2,
+		'scroll_delay'  => $delay ? min( 999, $delay ) : 5,
+		'direction'     => hsam_pick( $in['direction'], array( 'left', 'right' ) ),
+		'style'         => hsam_sanitize_inline_css( $in['style'] ),
+		'empty_text'    => wp_kses_post( (string) $in['empty_text'] ),
+		'capability'    => hsam_pick( $in['capability'], hsam_allowed_capabilities() ),
+		'facebook_url'  => esc_url_raw( (string) $in['facebook_url'] ),
+		'youtube_url'   => esc_url_raw( (string) $in['youtube_url'] ),
+		'x_url'         => esc_url_raw( (string) $in['x_url'] ),
+		'auto_mode'     => hsam_pick( $in['auto_mode'], array_keys( hsam_auto_modes() ) ),
+		'auto_group'    => sanitize_text_field( (string) $in['auto_group'] ),
+		'auto_where'    => hsam_pick( $in['auto_where'], array( 'all', 'home', 'singular' ) ),
+	);
+}
+
+/**
+ * Ways the ticker can be placed on the site.
+ *
+ * @return array<string,string>
+ */
+function hsam_auto_modes() {
+	return array(
+		'off'            => __( 'Only where I put the shortcode, widget or theme code', 'horizontal-scrolling-announcement-modernized' ),
+		'top'            => __( 'Automatically at the top of every page', 'horizontal-scrolling-announcement-modernized' ),
+		'before_content' => __( 'Automatically above the post/page content', 'horizontal-scrolling-announcement-modernized' ),
+		'after_content'  => __( 'Automatically below the post/page content', 'horizontal-scrolling-announcement-modernized' ),
+		'footer'         => __( 'Automatically at the bottom of every page', 'horizontal-scrolling-announcement-modernized' ),
+	);
 }
 
 /**
@@ -58,9 +108,8 @@ function hsa_setting( $key ) {
  *
  * @return string
  */
-function hsa_capability() {
-	$cap = hsa_setting( 'hsa_capability' );
-	return in_array( $cap, hsa_allowed_capabilities(), true ) ? $cap : 'manage_options';
+function hsam_capability() {
+	return hsam_pick( hsam_setting( 'capability' ), hsam_allowed_capabilities() );
 }
 
 /**
@@ -68,7 +117,7 @@ function hsa_capability() {
  *
  * @return string[]
  */
-function hsa_allowed_capabilities() {
+function hsam_allowed_capabilities() {
 	return array( 'manage_options', 'edit_others_pages', 'edit_posts' );
 }
 
@@ -77,7 +126,7 @@ function hsa_allowed_capabilities() {
  *
  * @return array<string,mixed>
  */
-function hsa_fixed_defaults() {
+function hsam_fixed_defaults() {
 	return array(
 		'display_on'         => 'all',     // all | home | ids.
 		'post_ids'           => '',
@@ -104,86 +153,24 @@ function hsa_fixed_defaults() {
 }
 
 /**
- * Decode the stored options of a fixed bar.
+ * Decode the stored (JSON) options of a fixed bar.
  *
- * Stored as JSON since 10.0. Older versions stored PHP-serialized arrays;
- * those are read without allowing objects, so they cannot instantiate classes.
- *
- * @param string $raw Raw column value.
+ * @param string|null $raw Raw column value.
  * @return array<string,mixed>
  */
-function hsa_decode_fixed_options( $raw ) {
-	$data = array();
-
-	if ( is_string( $raw ) && '' !== $raw ) {
-		$json = json_decode( $raw, true );
-		if ( is_array( $json ) ) {
-			$data = $json;
-		} elseif ( is_serialized( $raw ) ) {
-			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- legacy data, objects disallowed.
-			$legacy = @unserialize( trim( $raw ), array( 'allowed_classes' => false ) );
-			if ( is_array( $legacy ) ) {
-				$data = hsa_map_legacy_fixed_options( $legacy );
-			}
-		}
-	}
-
-	return hsa_sanitize_fixed_options( array_merge( hsa_fixed_defaults(), $data ) );
-}
-
-/**
- * Translate option keys used up to version 9.x into the current keys.
- *
- * The 9.x key "hsa_author_css" (which loaded remote code) is dropped.
- *
- * @param array<string,mixed> $old Legacy options.
- * @return array<string,mixed>
- */
-function hsa_map_legacy_fixed_options( array $old ) {
-	$get = static function ( $key ) use ( $old ) {
-		return isset( $old[ $key ] ) ? $old[ $key ] : '';
-	};
-
-	$display_on = 'ids';
-	if ( '1' === (string) $get( 'hsa_homepage' ) ) {
-		$display_on = 'home';
-	} elseif ( '1' === (string) $get( 'hsa_whole_site' ) ) {
-		$display_on = 'all';
-	}
-
-	return array(
-		'display_on'         => $display_on,
-		'post_ids'           => $get( 'hsa_posts_ids' ),
-		'show_only_mobile'   => '1' === (string) $get( 'hsa_show_only_mobile' ),
-		'hide_on_mobile'     => '1' === (string) $get( 'hsa_hide_only_mobile' ),
-		'show_only_google'   => '1' === (string) $get( 'hsa_show_only_google' ),
-		'location'           => $get( 'hsa_fixed_position' ),
-		'position'           => $get( 'hsa_position' ),
-		'text_align'         => $get( 'hsa_text_alignment' ),
-		'text_color'         => $get( 'hsa_text_color' ),
-		'bg_color'           => $get( 'hsa_back_color' ),
-		'font_size'          => $get( 'hsa_font_size' ),
-		'bold'               => 'YES' === $get( 'hsa_textbold' ),
-		'css_class'          => $get( 'hsa_append_class' ),
-		'custom_css'         => $get( 'hsa_custom_css' ),
-		'cta_text'           => $get( 'hsa_call_action_text' ),
-		'cta_link'           => $get( 'hsa_call_action_link' ),
-		'cta_position'       => $get( 'hsa_call_action_position' ),
-		'button_color'       => $get( 'hsa_button_color' ),
-		'button_text_color'  => $get( 'hsa_button_text_color' ),
-		'show_social_icons'  => '1' === (string) $get( 'hsa_show_socail_icons' ),
-		'social_icons_align' => $get( 'hsa_align_socail_icons' ),
-	);
+function hsam_decode_fixed_options( $raw ) {
+	$data = is_string( $raw ) && '' !== $raw ? json_decode( $raw, true ) : array();
+	return hsam_sanitize_fixed_options( array_merge( hsam_fixed_defaults(), is_array( $data ) ? $data : array() ) );
 }
 
 /**
  * Pick a value from a whitelist.
  *
- * @param mixed    $value    Input.
- * @param string[] $allowed  Allowed values; the first is the fallback.
+ * @param mixed    $value   Input.
+ * @param string[] $allowed Allowed values; the first is the fallback.
  * @return string
  */
-function hsa_pick( $value, array $allowed ) {
+function hsam_pick( $value, array $allowed ) {
 	return in_array( $value, $allowed, true ) ? $value : $allowed[0];
 }
 
@@ -193,7 +180,7 @@ function hsa_pick( $value, array $allowed ) {
  * @param mixed $value Input.
  * @return string
  */
-function hsa_color( $value ) {
+function hsam_color( $value ) {
 	$color = sanitize_hex_color( is_string( $value ) ? trim( $value ) : '' );
 	return $color ? $color : '';
 }
@@ -204,47 +191,45 @@ function hsa_color( $value ) {
  * @param array<string,mixed> $in Options.
  * @return array<string,mixed>
  */
-function hsa_sanitize_fixed_options( array $in ) {
-	$d   = hsa_fixed_defaults();
-	$in  = array_merge( $d, $in );
-	$ids = array_filter( array_map( 'absint', preg_split( '/[\s,]+/', (string) $in['post_ids'] ) ) );
-
+function hsam_sanitize_fixed_options( array $in ) {
+	$in      = array_merge( hsam_fixed_defaults(), $in );
+	$ids     = array_filter( array_map( 'absint', preg_split( '/[\s,]+/', (string) $in['post_ids'] ) ) );
 	$classes = array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', (string) $in['css_class'] ) ) );
+	$size    = absint( $in['font_size'] );
 
 	return array(
-		'display_on'         => hsa_pick( $in['display_on'], array( 'all', 'home', 'ids' ) ),
+		'display_on'         => hsam_pick( $in['display_on'], array( 'all', 'home', 'ids' ) ),
 		'post_ids'           => implode( ',', array_unique( $ids ) ),
 		'show_only_mobile'   => (bool) $in['show_only_mobile'],
 		'hide_on_mobile'     => (bool) $in['hide_on_mobile'],
 		'show_only_google'   => (bool) $in['show_only_google'],
-		'location'           => hsa_pick( $in['location'], array( 'top', 'bottom' ) ),
-		'position'           => hsa_pick( $in['position'], array( 'fixed', 'absolute' ) ),
-		'text_align'         => hsa_pick( $in['text_align'], array( 'center', 'left', 'right', 'justify' ) ),
-		'text_color'         => hsa_color( $in['text_color'] ),
-		'bg_color'           => hsa_color( $in['bg_color'] ),
-		'font_size'          => min( 72, max( 8, absint( $in['font_size'] ) ? absint( $in['font_size'] ) : 16 ) ),
+		'location'           => hsam_pick( $in['location'], array( 'top', 'bottom' ) ),
+		'position'           => hsam_pick( $in['position'], array( 'fixed', 'absolute' ) ),
+		'text_align'         => hsam_pick( $in['text_align'], array( 'center', 'left', 'right', 'justify' ) ),
+		'text_color'         => hsam_color( $in['text_color'] ),
+		'bg_color'           => hsam_color( $in['bg_color'] ),
+		'font_size'          => min( 72, max( 8, $size ? $size : 16 ) ),
 		'bold'               => (bool) $in['bold'],
 		'css_class'          => implode( ' ', $classes ),
-		'custom_css'         => hsa_sanitize_inline_css( $in['custom_css'] ),
+		'custom_css'         => hsam_sanitize_inline_css( $in['custom_css'] ),
 		'cta_text'           => sanitize_text_field( (string) $in['cta_text'] ),
 		'cta_link'           => esc_url_raw( (string) $in['cta_link'] ),
-		'cta_position'       => hsa_pick( $in['cta_position'], array( 'after', 'before' ) ),
-		'button_color'       => hsa_color( $in['button_color'] ),
-		'button_text_color'  => hsa_color( $in['button_text_color'] ),
+		'cta_position'       => hsam_pick( $in['cta_position'], array( 'after', 'before' ) ),
+		'button_color'       => hsam_color( $in['button_color'] ),
+		'button_text_color'  => hsam_color( $in['button_text_color'] ),
 		'show_social_icons'  => (bool) $in['show_social_icons'],
-		'social_icons_align' => hsa_pick( $in['social_icons_align'], array( 'right', 'left' ) ),
+		'social_icons_align' => hsam_pick( $in['social_icons_align'], array( 'right', 'left' ) ),
 	);
 }
 
 /**
- * Sanitize a list of inline CSS declarations ("color:red; padding:4px").
- *
- * Uses WordPress' own allow-list of CSS properties.
+ * Sanitize a list of inline CSS declarations ("color:red; padding:4px"),
+ * using WordPress' allow-list of CSS properties.
  *
  * @param mixed $css Input.
  * @return string
  */
-function hsa_sanitize_inline_css( $css ) {
+function hsam_sanitize_inline_css( $css ) {
 	$css = wp_strip_all_tags( (string) $css );
 	$css = str_replace( array( '{', '}', '<', '>' ), '', $css );
 	return trim( safecss_filter_attr( $css ) );
@@ -257,12 +242,12 @@ function hsa_sanitize_inline_css( $css ) {
  * @param bool  $is_end True for an end date: the whole day is included.
  * @return string|null
  */
-function hsa_date_to_db( $date, $is_end ) {
-	$date = is_string( $date ) ? trim( $date ) : '';
+function hsam_date_to_db( $date, $is_end ) {
+	$date = is_string( $date ) ? trim( substr( $date, 0, 10 ) ) : '';
 	if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m ) ) {
 		return null;
 	}
-	if ( ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) || '9999' === $m[1] ) {
+	if ( ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) || (int) $m[1] < 1000 || (int) $m[1] >= 9999 ) {
 		return null;
 	}
 	return $date . ( $is_end ? ' 23:59:59' : ' 00:00:00' );
@@ -274,38 +259,34 @@ function hsa_date_to_db( $date, $is_end ) {
  * @param string|null $value DB value.
  * @return string
  */
-function hsa_date_from_db( $value ) {
-	if ( empty( $value ) || 0 === strpos( $value, '0000' ) || 0 === strpos( $value, '9999' ) ) {
-		return '';
-	}
-	return substr( $value, 0, 10 );
+function hsam_date_from_db( $value ) {
+	return empty( $value ) ? '' : substr( $value, 0, 10 );
 }
 
 /**
  * Fetch announcements that are active right now.
  *
- * @param string|null $group Group to load; null loads every scrolling group.
+ * @param string      $type  'scroll' or 'fixed'.
+ * @param string|null $group Scroll group; null for all.
  * @return object[]
  */
-function hsa_get_active( $group ) {
+function hsam_get_active( $type, $group = null ) {
 	global $wpdb;
 
-	$table = hsa_table();
+	$table = hsam_table();
 	$now   = current_time( 'mysql' );
-	$where = "hsa_status = 'YES'
-		AND ( hsa_datestart IS NULL OR hsa_datestart <= %s )
-		AND ( hsa_dateend IS NULL OR hsa_dateend >= %s )";
-	$args  = array( $now, $now );
+	$sql   = "SELECT * FROM {$table} WHERE type = %s AND active = 1
+		AND ( date_start IS NULL OR date_start <= %s )
+		AND ( date_end IS NULL OR date_end >= %s )";
+	$args  = array( $type, $now, $now );
 
-	if ( null === $group ) {
-		$where .= ' AND hsa_group <> %s';
-	} else {
-		$where .= ' AND hsa_group = %s';
+	if ( null !== $group && '' !== $group ) {
+		$sql   .= ' AND group_name = %s';
+		$args[] = $group;
 	}
-	$args[] = null === $group ? HSA_FIXED_GROUP : $group;
 
-	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal.
-	return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$where} ORDER BY hsa_order, hsa_id", $args ) );
+	// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal.
+	return (array) $wpdb->get_results( $wpdb->prepare( $sql . ' ORDER BY sort_order, id', $args ) );
 }
 
 /**
@@ -314,10 +295,10 @@ function hsa_get_active( $group ) {
  * @param int $id Row ID.
  * @return array<string,mixed>|null
  */
-function hsa_get( $id ) {
+function hsam_get( $id ) {
 	global $wpdb;
-	$table = hsa_table();
+	$table = hsam_table();
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
-	$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE hsa_id = %d", $id ), ARRAY_A );
+	$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
 	return $row ? $row : null;
 }

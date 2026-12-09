@@ -1,33 +1,17 @@
 <?php
 /**
- * Remove all plugin data when the plugin is deleted from the Plugins screen.
+ * Remove this plugin's data when it is deleted from the Plugins screen.
+ * The old plugin's table and settings are never touched.
  *
- * @package HorizontalScrollingAnnouncement
+ * @package HSAM
  */
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 global $wpdb;
 
-$hsa_options = array(
-	'hsa_title',
-	'hsa_scrollamount',
-	'hsa_scrolldelay',
-	'hsa_direction',
-	'hsa_style',
-	'hsa_pluginversion',
-	'hsa_noannouncement',
-	'hsa_capability',
-	'hsa_fb_page_url',
-	'hsa_youtube_channel_url',
-	'hsa_twitter_url',
-	'hsa_googlep_url',
-);
+delete_option( 'hsam_settings' );
+delete_option( 'hsam_db_version' );
+delete_option( 'widget_hsam_ticker' );
 
-foreach ( $hsa_options as $hsa_option ) {
-	delete_option( $hsa_option );
-}
-
-delete_option( 'widget_horizontalscrolling' );
-
-$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}hsa_plugin" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}hsam_announcements" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery

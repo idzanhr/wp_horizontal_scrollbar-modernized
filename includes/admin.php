@@ -1,30 +1,31 @@
 <?php
 /**
- * Admin screens (Settings → Horizontal Scrolling).
+ * Admin screens (Settings → Scrolling Announcement).
  *
- * @package HorizontalScrollingAnnouncement
+ * @package HSAM
  */
 
 defined( 'ABSPATH' ) || exit;
 
-add_action( 'admin_menu', 'hsa_admin_menu' );
-add_action( 'admin_enqueue_scripts', 'hsa_admin_assets' );
-add_action( 'admin_post_hsa_save_scroll', 'hsa_handle_save_scroll' );
-add_action( 'admin_post_hsa_save_fixed', 'hsa_handle_save_fixed' );
-add_action( 'admin_post_hsa_delete', 'hsa_handle_delete' );
-add_action( 'admin_post_hsa_save_settings', 'hsa_handle_save_settings' );
-add_filter( 'plugin_action_links_' . plugin_basename( HSA_FILE ), 'hsa_action_links' );
+add_action( 'admin_menu', 'hsam_admin_menu' );
+add_action( 'admin_enqueue_scripts', 'hsam_admin_assets' );
+add_action( 'admin_post_hsam_save_scroll', 'hsam_handle_save_scroll' );
+add_action( 'admin_post_hsam_save_fixed', 'hsam_handle_save_fixed' );
+add_action( 'admin_post_hsam_delete', 'hsam_handle_delete' );
+add_action( 'admin_post_hsam_save_settings', 'hsam_handle_save_settings' );
+add_action( 'admin_post_hsam_import', 'hsam_handle_import' );
+add_filter( 'plugin_action_links_' . plugin_basename( HSAM_FILE ), 'hsam_action_links' );
 
 /**
  * Register the page.
  */
-function hsa_admin_menu() {
+function hsam_admin_menu() {
 	add_options_page(
-		__( 'Horizontal Scrolling Announcement', 'horizontal-scrolling-announcement' ),
-		__( 'Horizontal Scrolling', 'horizontal-scrolling-announcement' ),
-		hsa_capability(),
-		HSA_SLUG,
-		'hsa_admin_page'
+		__( 'Scrolling Announcement', 'horizontal-scrolling-announcement-modernized' ),
+		__( 'Scrolling Announcement', 'horizontal-scrolling-announcement-modernized' ),
+		hsam_capability(),
+		HSAM_SLUG,
+		'hsam_admin_page'
 	);
 }
 
@@ -34,8 +35,8 @@ function hsa_admin_menu() {
  * @param string[] $links Links.
  * @return string[]
  */
-function hsa_action_links( $links ) {
-	array_unshift( $links, '<a href="' . esc_url( hsa_admin_url() ) . '">' . esc_html__( 'Settings', 'horizontal-scrolling-announcement' ) . '</a>' );
+function hsam_action_links( $links ) {
+	array_unshift( $links, '<a href="' . esc_url( hsam_admin_url() ) . '">' . esc_html__( 'Settings', 'horizontal-scrolling-announcement-modernized' ) . '</a>' );
 	return $links;
 }
 
@@ -45,8 +46,8 @@ function hsa_action_links( $links ) {
  * @param array<string,scalar> $args Query args.
  * @return string
  */
-function hsa_admin_url( array $args = array() ) {
-	return add_query_arg( array_merge( array( 'page' => HSA_SLUG ), $args ), admin_url( 'options-general.php' ) );
+function hsam_admin_url( array $args = array() ) {
+	return add_query_arg( array_merge( array( 'page' => HSAM_SLUG ), $args ), admin_url( 'options-general.php' ) );
 }
 
 /**
@@ -54,9 +55,9 @@ function hsa_admin_url( array $args = array() ) {
  *
  * @param string $action Nonce action.
  */
-function hsa_check_request( $action ) {
-	if ( ! current_user_can( hsa_capability() ) ) {
-		wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'horizontal-scrolling-announcement' ), 403 );
+function hsam_check_request( $action ) {
+	if ( ! current_user_can( hsam_capability() ) ) {
+		wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'horizontal-scrolling-announcement-modernized' ), 403 );
 	}
 	check_admin_referer( $action );
 }
@@ -67,8 +68,8 @@ function hsa_check_request( $action ) {
  * @param string               $message Message key.
  * @param array<string,scalar> $args    Extra query args.
  */
-function hsa_redirect( $message, array $args = array() ) {
-	wp_safe_redirect( hsa_admin_url( array_merge( $args, array( 'hsa_msg' => $message ) ) ) );
+function hsam_redirect( $message, array $args = array() ) {
+	wp_safe_redirect( hsam_admin_url( array_merge( $args, array( 'hsam_msg' => $message ) ) ) );
 	exit;
 }
 
@@ -78,9 +79,9 @@ function hsa_redirect( $message, array $args = array() ) {
  * @param string $key Field name.
  * @return string
  */
-function hsa_post( $key ) {
-	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by the callers.
-	return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+function hsam_post( $key ) {
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce checked by callers; sanitized by callers.
+	return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : '';
 }
 
 /**
@@ -88,20 +89,21 @@ function hsa_post( $key ) {
  *
  * @param string $hook Current screen hook.
  */
-function hsa_admin_assets( $hook ) {
-	if ( 'settings_page_' . HSA_SLUG !== $hook ) {
+function hsam_admin_assets( $hook ) {
+	if ( 'settings_page_' . HSAM_SLUG !== $hook ) {
 		return;
 	}
 	wp_enqueue_style( 'wp-color-picker' );
-	wp_enqueue_style( 'hsa-admin', HSA_URL . 'assets/css/admin.css', array(), HSA_VERSION );
-	wp_enqueue_style( 'hsa-front', HSA_URL . 'assets/css/front.css', array(), HSA_VERSION );
-	wp_enqueue_script( 'hsa-admin', HSA_URL . 'assets/js/admin.js', array( 'jquery', 'wp-color-picker' ), HSA_VERSION, true );
+	wp_enqueue_style( 'hsam-admin', HSAM_URL . 'assets/css/admin.css', array(), HSAM_VERSION );
+	wp_enqueue_style( 'hsam-front', HSAM_URL . 'assets/css/front.css', array(), HSAM_VERSION );
+	wp_enqueue_script( 'hsam-admin', HSAM_URL . 'assets/js/admin.js', array( 'jquery', 'wp-color-picker' ), HSAM_VERSION, true );
 	wp_localize_script(
-		'hsa-admin',
-		'hsaAdmin',
+		'hsam-admin',
+		'hsamAdmin',
 		array(
-			'confirmDelete' => __( 'Delete this announcement?', 'horizontal-scrolling-announcement' ),
-			'previewText'   => __( 'Preview of your announcement', 'horizontal-scrolling-announcement' ),
+			'confirmDelete' => __( 'Delete this announcement?', 'horizontal-scrolling-announcement-modernized' ),
+			'previewText'   => __( 'Preview of your announcement', 'horizontal-scrolling-announcement-modernized' ),
+			'copied'        => __( 'Copied', 'horizontal-scrolling-announcement-modernized' ),
 		)
 	);
 }
@@ -117,27 +119,26 @@ function hsa_admin_assets( $hook ) {
  *
  * @return array<string,mixed>|WP_Error
  */
-function hsa_common_fields_from_post() {
-	$text = trim( wp_kses_post( hsa_post( 'hsa_text' ) ) );
+function hsam_common_fields_from_post() {
+	$text = trim( wp_kses_post( hsam_post( 'content' ) ) );
 	if ( '' === $text ) {
 		return new WP_Error( 'text' );
 	}
-	$target = '_blank' === hsa_post( 'hsa_target' ) ? '_blank' : '_self';
 
-	$start = hsa_date_to_db( hsa_post( 'hsa_datestart' ), false );
-	$end   = hsa_date_to_db( hsa_post( 'hsa_dateend' ), true );
+	$start = hsam_date_to_db( hsam_post( 'date_start' ), false );
+	$end   = hsam_date_to_db( hsam_post( 'date_end' ), true );
 	if ( $start && $end && $end < $start ) {
 		return new WP_Error( 'dates' );
 	}
 
 	return array(
-		'hsa_text'      => $text,
-		'hsa_link'      => esc_url_raw( trim( hsa_post( 'hsa_link' ) ) ),
-		'hsa_target'    => $target,
-		'hsa_status'    => 'YES' === hsa_post( 'hsa_status' ) ? 'YES' : 'NO',
-		'hsa_order'     => max( 1, absint( hsa_post( 'hsa_order' ) ) ),
-		'hsa_datestart' => $start,
-		'hsa_dateend'   => $end,
+		'content'    => $text,
+		'link'       => esc_url_raw( trim( hsam_post( 'link' ) ) ),
+		'new_tab'    => '1' === hsam_post( 'new_tab' ) ? 1 : 0,
+		'active'     => '1' === hsam_post( 'active' ) ? 1 : 0,
+		'sort_order' => max( 1, absint( hsam_post( 'sort_order' ) ) ),
+		'date_start' => $start,
+		'date_end'   => $end,
 	);
 }
 
@@ -148,15 +149,15 @@ function hsa_common_fields_from_post() {
  * @param array<string,mixed> $data Columns.
  * @return int Row ID.
  */
-function hsa_save_row( $id, array $data ) {
+function hsam_save_row( $id, array $data ) {
 	global $wpdb;
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery
-	if ( $id && hsa_get( $id ) ) {
-		$wpdb->update( hsa_table(), $data, array( 'hsa_id' => $id ) );
+	if ( $id && hsam_get( $id ) ) {
+		$wpdb->update( hsam_table(), $data, array( 'id' => $id ) );
 		return $id;
 	}
-	$data['hsa_date'] = current_time( 'mysql' );
-	$wpdb->insert( hsa_table(), $data );
+	$data['created_at'] = current_time( 'mysql' );
+	$wpdb->insert( hsam_table(), $data );
 	// phpcs:enable
 	return (int) $wpdb->insert_id;
 }
@@ -164,87 +165,84 @@ function hsa_save_row( $id, array $data ) {
 /**
  * Save a scrolling announcement.
  */
-function hsa_handle_save_scroll() {
-	hsa_check_request( 'hsa_save_scroll' );
-	$id   = absint( hsa_post( 'hsa_id' ) );
-	$data = hsa_common_fields_from_post();
+function hsam_handle_save_scroll() {
+	hsam_check_request( 'hsam_save_scroll' );
+	$id   = absint( hsam_post( 'id' ) );
+	$data = hsam_common_fields_from_post();
 
 	if ( is_wp_error( $data ) ) {
-		hsa_redirect( 'error_' . $data->get_error_code(), array( 'ac' => 'edit', 'did' => $id ) );
+		hsam_redirect( 'error_' . $data->get_error_code(), array( 'ac' => $id ? 'edit' : 'add', 'did' => $id ) );
 	}
 
-	$group = sanitize_text_field( hsa_post( 'hsa_group' ) );
-	if ( '' === $group ) {
-		$group = 'GROUP1';
-	}
-	if ( HSA_FIXED_GROUP === strtolower( $group ) ) {
-		hsa_redirect( 'error_group', array( 'ac' => 'edit', 'did' => $id ) );
-	}
-	$data['hsa_group'] = $group;
+	$group             = sanitize_text_field( hsam_post( 'group_name' ) );
+	$data['type']      = 'scroll';
+	$data['group_name'] = '' === $group ? 'GROUP1' : $group;
 
-	hsa_save_row( $id, $data );
-	hsa_redirect( 'saved' );
+	hsam_save_row( $id, $data );
+	hsam_redirect( 'saved' );
 }
 
 /**
  * Save a fixed bar.
  */
-function hsa_handle_save_fixed() {
-	hsa_check_request( 'hsa_save_fixed' );
-	$id   = absint( hsa_post( 'hsa_id' ) );
-	$data = hsa_common_fields_from_post();
+function hsam_handle_save_fixed() {
+	hsam_check_request( 'hsam_save_fixed' );
+	$id   = absint( hsam_post( 'id' ) );
+	$data = hsam_common_fields_from_post();
 
 	if ( is_wp_error( $data ) ) {
-		hsa_redirect( 'error_' . $data->get_error_code(), array( 'ac' => 'edit_fixed', 'did' => $id ) );
+		hsam_redirect( 'error_' . $data->get_error_code(), array( 'ac' => $id ? 'edit_fixed' : 'add_fixed', 'did' => $id ) );
 	}
 
 	$options = array();
-	foreach ( array_keys( hsa_fixed_defaults() ) as $key ) {
-		$options[ $key ] = hsa_post( 'opt_' . $key );
+	foreach ( array_keys( hsam_fixed_defaults() ) as $key ) {
+		$options[ $key ] = hsam_post( 'opt_' . $key );
 	}
-	$data['hsa_group']   = HSA_FIXED_GROUP;
-	$data['hsa_options'] = wp_json_encode( hsa_sanitize_fixed_options( $options ) );
+	$data['type']       = 'fixed';
+	$data['group_name'] = '';
+	$data['options']    = wp_json_encode( hsam_sanitize_fixed_options( $options ) );
 
-	hsa_save_row( $id, $data );
-	hsa_redirect( 'saved' );
+	hsam_save_row( $id, $data );
+	hsam_redirect( 'saved' );
 }
 
 /**
  * Delete a row.
  */
-function hsa_handle_delete() {
+function hsam_handle_delete() {
 	$id = isset( $_GET['did'] ) ? absint( $_GET['did'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- verified below.
-	hsa_check_request( 'hsa_delete_' . $id );
+	hsam_check_request( 'hsam_delete_' . $id );
 	global $wpdb;
-	$wpdb->delete( hsa_table(), array( 'hsa_id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	hsa_redirect( 'deleted' );
+	$wpdb->delete( hsam_table(), array( 'id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	hsam_redirect( 'deleted' );
 }
 
 /**
- * Save the default settings.
+ * Save the settings.
  */
-function hsa_handle_save_settings() {
-	hsa_check_request( 'hsa_save_settings' );
+function hsam_handle_save_settings() {
+	hsam_check_request( 'hsam_save_settings' );
 
-	$amount = absint( hsa_post( 'hsa_scrollamount' ) );
-	$delay  = absint( hsa_post( 'hsa_scrolldelay' ) );
-
-	update_option( 'hsa_title', sanitize_text_field( hsa_post( 'hsa_title' ) ) );
-	update_option( 'hsa_scrollamount', $amount ? $amount : 2 );
-	update_option( 'hsa_scrolldelay', $delay ? $delay : 5 );
-	update_option( 'hsa_direction', hsa_pick( hsa_post( 'hsa_direction' ), array( 'left', 'right' ) ) );
-	update_option( 'hsa_style', hsa_sanitize_inline_css( hsa_post( 'hsa_style' ) ) );
-	update_option( 'hsa_noannouncement', wp_kses_post( hsa_post( 'hsa_noannouncement' ) ) );
-	update_option( 'hsa_fb_page_url', esc_url_raw( hsa_post( 'hsa_fb_page_url' ) ) );
-	update_option( 'hsa_youtube_channel_url', esc_url_raw( hsa_post( 'hsa_youtube_channel_url' ) ) );
-	update_option( 'hsa_twitter_url', esc_url_raw( hsa_post( 'hsa_twitter_url' ) ) );
-
+	$in = array();
+	foreach ( array_keys( hsam_default_settings() ) as $key ) {
+		$in[ $key ] = hsam_post( $key );
+	}
 	// Only administrators decide who else gets access.
-	if ( current_user_can( 'manage_options' ) ) {
-		update_option( 'hsa_capability', hsa_pick( hsa_post( 'hsa_capability' ), hsa_allowed_capabilities() ) );
+	if ( ! current_user_can( 'manage_options' ) ) {
+		$in['capability'] = hsam_capability();
 	}
 
-	hsa_redirect( 'settings_saved', array( 'ac' => 'set' ) );
+	update_option( 'hsam_settings', hsam_sanitize_settings( $in ) );
+	hsam_redirect( 'settings_saved', array( 'ac' => 'set' ) );
+}
+
+/**
+ * Import from the old plugin.
+ */
+function hsam_handle_import() {
+	hsam_check_request( 'hsam_import' );
+	$count = hsam_import_legacy( '1' === hsam_post( 'with_settings' ) );
+	hsam_redirect( 'imported', array( 'n' => $count ) );
 }
 
 /*
@@ -256,8 +254,8 @@ function hsa_handle_save_settings() {
 /**
  * Page router.
  */
-function hsa_admin_page() {
-	if ( ! current_user_can( hsa_capability() ) ) {
+function hsam_admin_page() {
+	if ( ! current_user_can( hsam_capability() ) ) {
 		return;
 	}
 	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only view selection.
@@ -265,32 +263,33 @@ function hsa_admin_page() {
 	$id   = isset( $_GET['did'] ) ? absint( $_GET['did'] ) : 0;
 	// phpcs:enable
 
-	echo '<div class="wrap hsa-wrap">';
-	hsa_admin_notice();
+	echo '<div class="wrap hsam-wrap">';
+	hsam_admin_notice();
 
 	switch ( $view ) {
 		case 'add':
 		case 'edit':
-			hsa_view_scroll_form( $id );
+			hsam_view_scroll_form( $id );
 			break;
 		case 'add_fixed':
 		case 'edit_fixed':
-			hsa_view_fixed_form( $id );
+			hsam_view_fixed_form( $id );
 			break;
 		case 'set':
-			hsa_view_settings();
+			hsam_view_settings();
 			break;
 		default:
-			hsa_view_list();
+			hsam_view_list();
 	}
 
 	printf(
-		'<p class="hsa-footer">%s</p>',
+		'<p class="hsam-footer">%s</p>',
 		wp_kses_post(
 			sprintf(
 				/* translators: %s: developer link */
-				__( 'Maintained by %s.', 'horizontal-scrolling-announcement' ),
-				'<a href="' . esc_url( HSA_HOME ) . '" target="_blank" rel="noopener">Marko Idzan</a>'
+				__( 'Horizontal Scrolling Announcement – Modernized %1$s, maintained by %2$s.', 'horizontal-scrolling-announcement-modernized' ),
+				esc_html( HSAM_VERSION ),
+				'<a href="' . esc_url( HSAM_HOME ) . '" target="_blank" rel="noopener">Marko Idzan</a>'
 			)
 		)
 	);
@@ -300,15 +299,19 @@ function hsa_admin_page() {
 /**
  * Notice after a redirect.
  */
-function hsa_admin_notice() {
-	$key = isset( $_GET['hsa_msg'] ) ? sanitize_key( $_GET['hsa_msg'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+function hsam_admin_notice() {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended
+	$key = isset( $_GET['hsam_msg'] ) ? sanitize_key( $_GET['hsam_msg'] ) : '';
+	$n   = isset( $_GET['n'] ) ? absint( $_GET['n'] ) : 0;
+	// phpcs:enable
 	$map = array(
-		'saved'          => array( 'success', __( 'Announcement saved.', 'horizontal-scrolling-announcement' ) ),
-		'deleted'        => array( 'success', __( 'Announcement deleted.', 'horizontal-scrolling-announcement' ) ),
-		'settings_saved' => array( 'success', __( 'Settings saved.', 'horizontal-scrolling-announcement' ) ),
-		'error_text'     => array( 'error', __( 'Please enter the announcement text.', 'horizontal-scrolling-announcement' ) ),
-		'error_dates'    => array( 'error', __( 'The expiration date must be after the start date.', 'horizontal-scrolling-announcement' ) ),
-		'error_group'    => array( 'error', __( 'The group name "fixed" is reserved for fixed bars.', 'horizontal-scrolling-announcement' ) ),
+		'saved'          => array( 'success', __( 'Announcement saved.', 'horizontal-scrolling-announcement-modernized' ) ),
+		'deleted'        => array( 'success', __( 'Announcement deleted.', 'horizontal-scrolling-announcement-modernized' ) ),
+		'settings_saved' => array( 'success', __( 'Settings saved.', 'horizontal-scrolling-announcement-modernized' ) ),
+		/* translators: %d: number of announcements */
+		'imported'       => array( 'success', sprintf( _n( '%d announcement imported from the old plugin.', '%d announcements imported from the old plugin.', $n, 'horizontal-scrolling-announcement-modernized' ), $n ) ),
+		'error_text'     => array( 'error', __( 'Please enter the announcement text.', 'horizontal-scrolling-announcement-modernized' ) ),
+		'error_dates'    => array( 'error', __( 'The expiration date must be after the start date.', 'horizontal-scrolling-announcement-modernized' ) ),
 	);
 	if ( isset( $map[ $key ] ) ) {
 		printf( '<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>', esc_attr( $map[ $key ][0] ), esc_html( $map[ $key ][1] ) );
@@ -318,22 +321,24 @@ function hsa_admin_notice() {
 /**
  * Load a row for a form, or defaults for a new one.
  *
- * @param int $id Row ID.
+ * @param int    $id   Row ID.
+ * @param string $type 'scroll' or 'fixed'.
  * @return array<string,mixed>
  */
-function hsa_form_row( $id ) {
-	$row = $id ? hsa_get( $id ) : null;
+function hsam_form_row( $id, $type ) {
+	$row = $id ? hsam_get( $id ) : null;
 	return $row ? $row : array(
-		'hsa_id'        => 0,
-		'hsa_text'      => '',
-		'hsa_link'      => '',
-		'hsa_target'    => '_self',
-		'hsa_status'    => 'YES',
-		'hsa_order'     => 1,
-		'hsa_group'     => 'GROUP1',
-		'hsa_datestart' => null,
-		'hsa_dateend'   => null,
-		'hsa_options'   => '',
+		'id'         => 0,
+		'type'       => $type,
+		'content'    => '',
+		'link'       => '',
+		'new_tab'    => 0,
+		'active'     => 1,
+		'sort_order' => 1,
+		'group_name' => 'GROUP1',
+		'date_start' => null,
+		'date_end'   => null,
+		'options'    => '',
 	);
 }
 
@@ -343,81 +348,148 @@ function hsa_form_row( $id ) {
  * @param int $id Row ID.
  * @return string
  */
-function hsa_delete_url( $id ) {
-	return wp_nonce_url( admin_url( 'admin-post.php?action=hsa_delete&did=' . $id ), 'hsa_delete_' . $id );
+function hsam_delete_url( $id ) {
+	return wp_nonce_url( admin_url( 'admin-post.php?action=hsam_delete&did=' . $id ), 'hsam_delete_' . $id );
 }
 
 /**
- * Format a date column for the list.
+ * A copyable shortcode.
  *
- * @param string|null $value DB value.
+ * @param string $shortcode Shortcode text.
  * @return string
  */
-function hsa_list_date( $value ) {
-	$date = hsa_date_from_db( $value );
-	return '' === $date ? '—' : $date;
+function hsam_copy_code( $shortcode ) {
+	return sprintf(
+		'<code class="hsam-copy" tabindex="0" role="button" title="%2$s">%1$s</code>',
+		esc_html( $shortcode ),
+		esc_attr__( 'Click to copy', 'horizontal-scrolling-announcement-modernized' )
+	);
 }
 
 /**
  * Main list of announcements.
  */
-function hsa_view_list() {
+function hsam_view_list() {
 	global $wpdb;
-	$table = hsa_table();
+	$table = hsam_table();
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
-	$scroll = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE hsa_group <> %s ORDER BY hsa_group, hsa_order, hsa_id", HSA_FIXED_GROUP ), ARRAY_A );
-	$fixed  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE hsa_group = %s ORDER BY hsa_order, hsa_id", HSA_FIXED_GROUP ), ARRAY_A );
+	$scroll = $wpdb->get_results( "SELECT * FROM {$table} WHERE type = 'scroll' ORDER BY group_name, sort_order, id", ARRAY_A );
+	$fixed  = $wpdb->get_results( "SELECT * FROM {$table} WHERE type = 'fixed' ORDER BY sort_order, id", ARRAY_A );
+	$groups = $wpdb->get_col( "SELECT DISTINCT group_name FROM {$table} WHERE type = 'scroll' ORDER BY group_name" );
 	// phpcs:enable
+
+	hsam_view_import_box();
+
+	$yes_no = static function ( $r ) {
+		return $r['active'] ? esc_html__( 'Yes', 'horizontal-scrolling-announcement-modernized' ) : esc_html__( 'No', 'horizontal-scrolling-announcement-modernized' );
+	};
 	?>
-	<h1 class="wp-heading-inline"><?php esc_html_e( 'Scrolling announcements', 'horizontal-scrolling-announcement' ); ?></h1>
-	<a class="page-title-action" href="<?php echo esc_url( hsa_admin_url( array( 'ac' => 'add' ) ) ); ?>"><?php esc_html_e( 'Add New', 'horizontal-scrolling-announcement' ); ?></a>
-	<a class="page-title-action" href="<?php echo esc_url( hsa_admin_url( array( 'ac' => 'set' ) ) ); ?>"><?php esc_html_e( 'Settings', 'horizontal-scrolling-announcement' ); ?></a>
+	<h1 class="wp-heading-inline"><?php esc_html_e( 'Scrolling announcements', 'horizontal-scrolling-announcement-modernized' ); ?></h1>
+	<a class="page-title-action" href="<?php echo esc_url( hsam_admin_url( array( 'ac' => 'add' ) ) ); ?>"><?php esc_html_e( 'Add New', 'horizontal-scrolling-announcement-modernized' ); ?></a>
+	<a class="page-title-action" href="<?php echo esc_url( hsam_admin_url( array( 'ac' => 'set' ) ) ); ?>"><?php esc_html_e( 'Settings', 'horizontal-scrolling-announcement-modernized' ); ?></a>
 	<hr class="wp-header-end">
 
 	<?php
-	hsa_list_table(
+	hsam_list_table(
 		$scroll,
 		'edit',
 		array(
-			__( 'Group', 'horizontal-scrolling-announcement' ) => static function ( $r ) {
-				return esc_html( $r['hsa_group'] );
+			__( 'Group', 'horizontal-scrolling-announcement-modernized' )     => static function ( $r ) {
+				return esc_html( $r['group_name'] );
 			},
-			__( 'Shown', 'horizontal-scrolling-announcement' ) => static function ( $r ) {
-				return 'YES' === $r['hsa_status'] ? esc_html__( 'Yes', 'horizontal-scrolling-announcement' ) : esc_html__( 'No', 'horizontal-scrolling-announcement' );
+			__( 'Shortcode', 'horizontal-scrolling-announcement-modernized' ) => static function ( $r ) {
+				return hsam_copy_code( '[hsa-ticker group="' . $r['group_name'] . '"]' );
 			},
+			__( 'Shown', 'horizontal-scrolling-announcement-modernized' )     => $yes_no,
 		)
 	);
 	?>
 
-	<h2><?php esc_html_e( 'How to show the ticker', 'horizontal-scrolling-announcement' ); ?></h2>
-	<ul class="hsa-help">
-		<li><?php esc_html_e( 'Shortcode:', 'horizontal-scrolling-announcement' ); ?> <code>[horizontal-scrolling group="GROUP1"]</code> <?php esc_html_e( 'optional attributes: scrollamount, scrolldelay, direction (left/right), style', 'horizontal-scrolling-announcement' ); ?></li>
-		<li><?php esc_html_e( 'Widget: "Horizontal Scrolling" under Appearance → Widgets.', 'horizontal-scrolling-announcement' ); ?></li>
-		<li><?php esc_html_e( 'Theme code:', 'horizontal-scrolling-announcement' ); ?> <code>&lt;?php if ( function_exists( 'newannouncement' ) ) { newannouncement( 'GROUP1' ); } ?&gt;</code></li>
-	</ul>
+	<div class="hsam-howto">
+		<h2><?php esc_html_e( 'How the ticker is shown', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
+		<p>
+			<strong><?php esc_html_e( 'Current setting:', 'horizontal-scrolling-announcement-modernized' ); ?></strong>
+			<?php echo esc_html( hsam_auto_modes()[ hsam_setting( 'auto_mode' ) ] ); ?>
+			– <a href="<?php echo esc_url( hsam_admin_url( array( 'ac' => 'set' ) ) . '#hsam-placement' ); ?>"><?php esc_html_e( 'change', 'horizontal-scrolling-announcement-modernized' ); ?></a>
+		</p>
+		<ol>
+			<li><?php esc_html_e( 'Shortcode in a post, page or block (click to copy):', 'horizontal-scrolling-announcement-modernized' ); ?>
+				<?php
+				echo hsam_copy_code( '[hsa-ticker]' ) . ' '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in hsam_copy_code().
+				foreach ( $groups as $g ) {
+					echo hsam_copy_code( '[hsa-ticker group="' . $g . '"]' ) . ' '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				}
+				?>
+				<br><span class="description"><?php esc_html_e( 'Optional attributes: scrollamount, scrolldelay, direction="left|right", style. Old [horizontal-scrolling] shortcodes keep working once the old plugin is deactivated.', 'horizontal-scrolling-announcement-modernized' ); ?></span>
+			</li>
+			<li><?php esc_html_e( 'Widget: "Scrolling Announcement (Modernized)" under Appearance → Widgets.', 'horizontal-scrolling-announcement-modernized' ); ?></li>
+			<li><?php esc_html_e( 'Theme code:', 'horizontal-scrolling-announcement-modernized' ); ?> <?php echo hsam_copy_code( "<?php echo do_shortcode( '[hsa-ticker group=\"GROUP1\"]' ); ?>" ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></li>
+			<li><?php esc_html_e( 'Automatically on every page: choose a placement under Settings.', 'horizontal-scrolling-announcement-modernized' ); ?></li>
+		</ol>
+	</div>
 
-	<h1 class="wp-heading-inline"><?php esc_html_e( 'Fixed announcement bars', 'horizontal-scrolling-announcement' ); ?></h1>
-	<a class="page-title-action" href="<?php echo esc_url( hsa_admin_url( array( 'ac' => 'add_fixed' ) ) ); ?>"><?php esc_html_e( 'Add New', 'horizontal-scrolling-announcement' ); ?></a>
-	<p class="description"><?php esc_html_e( 'Fixed bars are added to the top or bottom of your pages automatically.', 'horizontal-scrolling-announcement' ); ?></p>
+	<h1 class="wp-heading-inline"><?php esc_html_e( 'Fixed announcement bars', 'horizontal-scrolling-announcement-modernized' ); ?></h1>
+	<a class="page-title-action" href="<?php echo esc_url( hsam_admin_url( array( 'ac' => 'add_fixed' ) ) ); ?>"><?php esc_html_e( 'Add New', 'horizontal-scrolling-announcement-modernized' ); ?></a>
+	<p class="description"><?php esc_html_e( 'Fixed bars are added to the top or bottom of your pages automatically; no shortcode needed.', 'horizontal-scrolling-announcement-modernized' ); ?></p>
 	<?php
 	$where_labels = array(
-		'all'  => __( 'Whole site', 'horizontal-scrolling-announcement' ),
-		'home' => __( 'Home page', 'horizontal-scrolling-announcement' ),
-		'ids'  => __( 'Selected pages', 'horizontal-scrolling-announcement' ),
+		'all'  => __( 'Whole site', 'horizontal-scrolling-announcement-modernized' ),
+		'home' => __( 'Home page', 'horizontal-scrolling-announcement-modernized' ),
+		'ids'  => __( 'Selected pages', 'horizontal-scrolling-announcement-modernized' ),
 	);
-	hsa_list_table(
+	hsam_list_table(
 		$fixed,
 		'edit_fixed',
 		array(
-			__( 'Shown on', 'horizontal-scrolling-announcement' ) => static function ( $r ) use ( $where_labels ) {
-				$o = hsa_decode_fixed_options( (string) $r['hsa_options'] );
+			__( 'Shown on', 'horizontal-scrolling-announcement-modernized' ) => static function ( $r ) use ( $where_labels ) {
+				$o = hsam_decode_fixed_options( $r['options'] );
 				return esc_html( $where_labels[ $o['display_on'] ] . ( 'ids' === $o['display_on'] ? ' (' . $o['post_ids'] . ')' : '' ) );
 			},
-			__( 'Shown', 'horizontal-scrolling-announcement' ) => static function ( $r ) {
-				return 'YES' === $r['hsa_status'] ? esc_html__( 'Yes', 'horizontal-scrolling-announcement' ) : esc_html__( 'No', 'horizontal-scrolling-announcement' );
-			},
+			__( 'Shown', 'horizontal-scrolling-announcement-modernized' )    => $yes_no,
 		)
 	);
+}
+
+/**
+ * "Import from the old plugin" box, shown while there is something to import.
+ */
+function hsam_view_import_box() {
+	if ( ! hsam_legacy_table_exists() ) {
+		return;
+	}
+	$pending = count( hsam_legacy_pending_rows() );
+	$done    = count( hsam_imported_legacy_ids() );
+	if ( ! $pending && ! hsam_legacy_plugin_active() ) {
+		return;
+	}
+	?>
+	<div class="notice notice-info hsam-import">
+		<h2><?php esc_html_e( 'Migrating from the old "Horizontal scrolling announcement" plugin', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
+		<?php if ( $pending ) : ?>
+			<p>
+				<?php
+				/* translators: %d: number of announcements */
+				echo esc_html( sprintf( _n( 'The old plugin has %d announcement that is not imported yet.', 'The old plugin has %d announcements that are not imported yet.', $pending, 'horizontal-scrolling-announcement-modernized' ), $pending ) );
+				?>
+				<?php esc_html_e( 'Importing copies them; the old plugin and its data are left unchanged.', 'horizontal-scrolling-announcement-modernized' ); ?>
+			</p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="hsam_import">
+				<?php wp_nonce_field( 'hsam_import' ); ?>
+				<p><label><input type="checkbox" name="with_settings" value="1" <?php checked( 0 === $done ); ?>> <?php esc_html_e( 'Also copy its settings (speed, direction, style, social links)', 'horizontal-scrolling-announcement-modernized' ); ?></label></p>
+				<?php submit_button( __( 'Import from old plugin', 'horizontal-scrolling-announcement-modernized' ), 'secondary', 'submit', false ); ?>
+			</form>
+		<?php else : ?>
+			<p><?php esc_html_e( 'Everything from the old plugin has been imported.', 'horizontal-scrolling-announcement-modernized' ); ?></p>
+		<?php endif; ?>
+		<?php if ( hsam_legacy_plugin_active() ) : ?>
+			<p>
+				<strong><?php esc_html_e( 'The old plugin is still active.', 'horizontal-scrolling-announcement-modernized' ); ?></strong>
+				<?php esc_html_e( 'Version 9.x of it loads scripts from an outside server (juliencayzac.me) into your admin area. Once you have checked the imported announcements, deactivate and delete it under Plugins. Your existing [horizontal-scrolling] shortcodes will then be handled by this plugin. Its fixed bars may show twice until then.', 'horizontal-scrolling-announcement-modernized' ); ?>
+			</p>
+		<?php endif; ?>
+	</div>
+	<?php
 }
 
 /**
@@ -427,39 +499,39 @@ function hsa_view_list() {
  * @param string                          $edit_ac Edit view key.
  * @param array<string,callable>          $extra   Extra columns: label => renderer.
  */
-function hsa_list_table( array $rows, $edit_ac, array $extra ) {
+function hsam_list_table( array $rows, $edit_ac, array $extra ) {
 	?>
-	<table class="widefat striped hsa-table">
+	<table class="widefat striped hsam-table">
 		<thead>
 			<tr>
-				<th scope="col" class="column-primary"><?php esc_html_e( 'Announcement', 'horizontal-scrolling-announcement' ); ?></th>
-				<th scope="col"><?php esc_html_e( 'Order', 'horizontal-scrolling-announcement' ); ?></th>
+				<th scope="col" class="column-primary"><?php esc_html_e( 'Announcement', 'horizontal-scrolling-announcement-modernized' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'Order', 'horizontal-scrolling-announcement-modernized' ); ?></th>
 				<?php foreach ( array_keys( $extra ) as $label ) : ?>
 					<th scope="col"><?php echo esc_html( $label ); ?></th>
 				<?php endforeach; ?>
-				<th scope="col"><?php esc_html_e( 'Start', 'horizontal-scrolling-announcement' ); ?></th>
-				<th scope="col"><?php esc_html_e( 'Expires', 'horizontal-scrolling-announcement' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'Start', 'horizontal-scrolling-announcement-modernized' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'Expires', 'horizontal-scrolling-announcement-modernized' ); ?></th>
 			</tr>
 		</thead>
 		<tbody>
 		<?php if ( ! $rows ) : ?>
-			<tr><td colspan="<?php echo (int) ( 4 + count( $extra ) ); ?>"><?php esc_html_e( 'No announcements yet.', 'horizontal-scrolling-announcement' ); ?></td></tr>
+			<tr><td colspan="<?php echo (int) ( 4 + count( $extra ) ); ?>"><?php esc_html_e( 'No announcements yet.', 'horizontal-scrolling-announcement-modernized' ); ?></td></tr>
 		<?php endif; ?>
 		<?php foreach ( $rows as $r ) : ?>
 			<tr>
 				<td class="column-primary">
-					<?php echo wp_kses_post( wp_unslash( $r['hsa_text'] ) ); ?>
+					<?php echo wp_kses_post( $r['content'] ); ?>
 					<div class="row-actions">
-						<span class="edit"><a href="<?php echo esc_url( hsa_admin_url( array( 'ac' => $edit_ac, 'did' => (int) $r['hsa_id'] ) ) ); ?>"><?php esc_html_e( 'Edit', 'horizontal-scrolling-announcement' ); ?></a> | </span>
-						<span class="trash"><a class="hsa-delete" href="<?php echo esc_url( hsa_delete_url( (int) $r['hsa_id'] ) ); ?>"><?php esc_html_e( 'Delete', 'horizontal-scrolling-announcement' ); ?></a></span>
+						<span class="edit"><a href="<?php echo esc_url( hsam_admin_url( array( 'ac' => $edit_ac, 'did' => (int) $r['id'] ) ) ); ?>"><?php esc_html_e( 'Edit', 'horizontal-scrolling-announcement-modernized' ); ?></a> | </span>
+						<span class="trash"><a class="hsam-delete" href="<?php echo esc_url( hsam_delete_url( (int) $r['id'] ) ); ?>"><?php esc_html_e( 'Delete', 'horizontal-scrolling-announcement-modernized' ); ?></a></span>
 					</div>
 				</td>
-				<td><?php echo (int) $r['hsa_order']; ?></td>
+				<td><?php echo (int) $r['sort_order']; ?></td>
 				<?php foreach ( $extra as $render ) : ?>
 					<td><?php echo $render( $r ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- renderers escape. ?></td>
 				<?php endforeach; ?>
-				<td><?php echo esc_html( hsa_list_date( $r['hsa_datestart'] ) ); ?></td>
-				<td><?php echo esc_html( hsa_list_date( $r['hsa_dateend'] ) ); ?></td>
+				<td><?php echo esc_html( hsam_date_from_db( $r['date_start'] ) ? hsam_date_from_db( $r['date_start'] ) : '—' ); ?></td>
+				<td><?php echo esc_html( hsam_date_from_db( $r['date_end'] ) ? hsam_date_from_db( $r['date_end'] ) : '—' ); ?></td>
 			</tr>
 		<?php endforeach; ?>
 		</tbody>
@@ -472,44 +544,42 @@ function hsa_list_table( array $rows, $edit_ac, array $extra ) {
  *
  * @param array<string,mixed> $row Row.
  */
-function hsa_common_form_fields( array $row ) {
+function hsam_common_form_fields( array $row ) {
 	?>
 	<tr>
-		<th scope="row"><label for="hsa_text"><?php esc_html_e( 'Announcement text', 'horizontal-scrolling-announcement' ); ?></label></th>
+		<th scope="row"><label for="hsam_content"><?php esc_html_e( 'Announcement text', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 		<td>
-			<textarea name="hsa_text" id="hsa_text" rows="4" class="large-text" required><?php echo esc_textarea( wp_unslash( $row['hsa_text'] ) ); ?></textarea>
-			<p class="description"><?php esc_html_e( 'Basic HTML is allowed.', 'horizontal-scrolling-announcement' ); ?></p>
+			<textarea name="content" id="hsam_content" rows="4" class="large-text" required><?php echo esc_textarea( $row['content'] ); ?></textarea>
+			<p class="description"><?php esc_html_e( 'Basic HTML is allowed.', 'horizontal-scrolling-announcement-modernized' ); ?></p>
 		</td>
 	</tr>
 	<tr>
-		<th scope="row"><label for="hsa_link"><?php esc_html_e( 'Link', 'horizontal-scrolling-announcement' ); ?></label></th>
+		<th scope="row"><label for="link"><?php esc_html_e( 'Link', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 		<td>
-			<input type="url" name="hsa_link" id="hsa_link" class="large-text" maxlength="1024" placeholder="https://" value="<?php echo esc_attr( '#' === $row['hsa_link'] ? '' : $row['hsa_link'] ); ?>">
-			<p>
-				<label><input type="checkbox" name="hsa_target" id="hsa_target" value="_blank" <?php checked( $row['hsa_target'], '_blank' ); ?>> <?php esc_html_e( 'Open the link in a new tab', 'horizontal-scrolling-announcement' ); ?></label>
-			</p>
+			<input type="url" name="link" id="link" class="large-text" maxlength="1024" placeholder="https://" value="<?php echo esc_attr( $row['link'] ); ?>">
+			<p><label><input type="checkbox" name="new_tab" value="1" <?php checked( (int) $row['new_tab'], 1 ); ?>> <?php esc_html_e( 'Open the link in a new tab', 'horizontal-scrolling-announcement-modernized' ); ?></label></p>
 		</td>
 	</tr>
 	<tr>
-		<th scope="row"><?php esc_html_e( 'Status', 'horizontal-scrolling-announcement' ); ?></th>
-		<td><label><input type="checkbox" name="hsa_status" value="YES" <?php checked( $row['hsa_status'], 'YES' ); ?>> <?php esc_html_e( 'Show this announcement', 'horizontal-scrolling-announcement' ); ?></label></td>
+		<th scope="row"><?php esc_html_e( 'Status', 'horizontal-scrolling-announcement-modernized' ); ?></th>
+		<td><label><input type="checkbox" name="active" value="1" <?php checked( (int) $row['active'], 1 ); ?>> <?php esc_html_e( 'Show this announcement', 'horizontal-scrolling-announcement-modernized' ); ?></label></td>
 	</tr>
 	<tr>
-		<th scope="row"><label for="hsa_order"><?php esc_html_e( 'Order', 'horizontal-scrolling-announcement' ); ?></label></th>
-		<td><input type="number" min="1" max="999" name="hsa_order" id="hsa_order" class="small-text" value="<?php echo (int) $row['hsa_order']; ?>"></td>
+		<th scope="row"><label for="sort_order"><?php esc_html_e( 'Order', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
+		<td><input type="number" min="1" max="999" name="sort_order" id="sort_order" class="small-text" value="<?php echo (int) $row['sort_order']; ?>"></td>
 	</tr>
 	<tr>
-		<th scope="row"><label for="hsa_datestart"><?php esc_html_e( 'Start date', 'horizontal-scrolling-announcement' ); ?></label></th>
+		<th scope="row"><label for="date_start"><?php esc_html_e( 'Start date', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 		<td>
-			<input type="date" name="hsa_datestart" id="hsa_datestart" value="<?php echo esc_attr( hsa_date_from_db( $row['hsa_datestart'] ) ); ?>">
-			<p class="description"><?php esc_html_e( 'Leave empty to show it right away.', 'horizontal-scrolling-announcement' ); ?></p>
+			<input type="date" name="date_start" id="date_start" value="<?php echo esc_attr( hsam_date_from_db( $row['date_start'] ) ); ?>">
+			<p class="description"><?php esc_html_e( 'Leave empty to show it right away.', 'horizontal-scrolling-announcement-modernized' ); ?></p>
 		</td>
 	</tr>
 	<tr>
-		<th scope="row"><label for="hsa_dateend"><?php esc_html_e( 'Expiration date', 'horizontal-scrolling-announcement' ); ?></label></th>
+		<th scope="row"><label for="date_end"><?php esc_html_e( 'Expiration date', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 		<td>
-			<input type="date" name="hsa_dateend" id="hsa_dateend" value="<?php echo esc_attr( hsa_date_from_db( $row['hsa_dateend'] ) ); ?>">
-			<p class="description"><?php esc_html_e( 'Shown up to and including this day. Leave empty to never expire.', 'horizontal-scrolling-announcement' ); ?></p>
+			<input type="date" name="date_end" id="date_end" value="<?php echo esc_attr( hsam_date_from_db( $row['date_end'] ) ); ?>">
+			<p class="description"><?php esc_html_e( 'Shown up to and including this day. Leave empty to never expire.', 'horizontal-scrolling-announcement-modernized' ); ?></p>
 		</td>
 	</tr>
 	<?php
@@ -522,13 +592,13 @@ function hsa_common_form_fields( array $row ) {
  * @param int    $id     Row ID.
  * @param string $title  Heading.
  */
-function hsa_form_open( $action, $id, $title ) {
+function hsam_form_open( $action, $id, $title ) {
 	?>
 	<h1><?php echo esc_html( $title ); ?></h1>
-	<p><a href="<?php echo esc_url( hsa_admin_url() ); ?>">&larr; <?php esc_html_e( 'Back to the list', 'horizontal-scrolling-announcement' ); ?></a></p>
-	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="hsa-form">
+	<p><a href="<?php echo esc_url( hsam_admin_url() ); ?>">&larr; <?php esc_html_e( 'Back to the list', 'horizontal-scrolling-announcement-modernized' ); ?></a></p>
+	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="hsam-form">
 		<input type="hidden" name="action" value="<?php echo esc_attr( $action ); ?>">
-		<input type="hidden" name="hsa_id" value="<?php echo (int) $id; ?>">
+		<input type="hidden" name="id" value="<?php echo (int) $id; ?>">
 		<?php wp_nonce_field( $action ); ?>
 	<?php
 }
@@ -538,31 +608,31 @@ function hsa_form_open( $action, $id, $title ) {
  *
  * @param int $id Row ID (0 for new).
  */
-function hsa_view_scroll_form( $id ) {
+function hsam_view_scroll_form( $id ) {
 	global $wpdb;
-	$row = hsa_form_row( $id );
-	if ( HSA_FIXED_GROUP === $row['hsa_group'] ) {
-		hsa_view_fixed_form( $id );
+	$row = hsam_form_row( $id, 'scroll' );
+	if ( 'fixed' === $row['type'] ) {
+		hsam_view_fixed_form( $id );
 		return;
 	}
-	$table = hsa_table();
+	$table = hsam_table();
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
-	$groups = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT hsa_group FROM {$table} WHERE hsa_group <> %s ORDER BY hsa_group", HSA_FIXED_GROUP ) );
+	$groups = $wpdb->get_col( "SELECT DISTINCT group_name FROM {$table} WHERE type = 'scroll' ORDER BY group_name" );
 
-	hsa_form_open( 'hsa_save_scroll', (int) $row['hsa_id'], $row['hsa_id'] ? __( 'Edit scrolling announcement', 'horizontal-scrolling-announcement' ) : __( 'Add scrolling announcement', 'horizontal-scrolling-announcement' ) );
+	hsam_form_open( 'hsam_save_scroll', (int) $row['id'], $row['id'] ? __( 'Edit scrolling announcement', 'horizontal-scrolling-announcement-modernized' ) : __( 'Add scrolling announcement', 'horizontal-scrolling-announcement-modernized' ) );
 	?>
 	<table class="form-table" role="presentation">
-		<?php hsa_common_form_fields( $row ); ?>
+		<?php hsam_common_form_fields( $row ); ?>
 		<tr>
-			<th scope="row"><label for="hsa_group"><?php esc_html_e( 'Group', 'horizontal-scrolling-announcement' ); ?></label></th>
+			<th scope="row"><label for="group_name"><?php esc_html_e( 'Group', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 			<td>
-				<input type="text" name="hsa_group" id="hsa_group" list="hsa_groups" maxlength="100" value="<?php echo esc_attr( $row['hsa_group'] ); ?>">
-				<datalist id="hsa_groups">
+				<input type="text" name="group_name" id="group_name" list="hsam_groups" maxlength="100" value="<?php echo esc_attr( $row['group_name'] ); ?>">
+				<datalist id="hsam_groups">
 					<?php foreach ( $groups as $g ) : ?>
 						<option value="<?php echo esc_attr( $g ); ?>"></option>
 					<?php endforeach; ?>
 				</datalist>
-				<p class="description"><?php esc_html_e( 'Use the same group name in the shortcode or widget, e.g. GROUP1.', 'horizontal-scrolling-announcement' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Use the same group name in the shortcode, widget or automatic placement, e.g. GROUP1.', 'horizontal-scrolling-announcement-modernized' ); ?></p>
 			</td>
 		</tr>
 	</table>
@@ -572,14 +642,14 @@ function hsa_view_scroll_form( $id ) {
 }
 
 /**
- * A <select> for a fixed bar option.
+ * A <select> for a fixed bar option or setting.
  *
- * @param string               $key     Option key.
+ * @param string               $name    Field name.
  * @param string               $current Current value.
  * @param array<string,string> $choices Value => label.
  */
-function hsa_select( $key, $current, array $choices ) {
-	printf( '<select name="opt_%1$s" id="opt_%1$s">', esc_attr( $key ) );
+function hsam_select( $name, $current, array $choices ) {
+	printf( '<select name="%1$s" id="%1$s">', esc_attr( $name ) );
 	foreach ( $choices as $value => $label ) {
 		printf( '<option value="%1$s" %2$s>%3$s</option>', esc_attr( $value ), selected( $current, $value, false ), esc_html( $label ) );
 	}
@@ -593,7 +663,7 @@ function hsa_select( $key, $current, array $choices ) {
  * @param bool   $checked Current value.
  * @param string $label   Label.
  */
-function hsa_checkbox( $key, $checked, $label ) {
+function hsam_checkbox( $key, $checked, $label ) {
 	printf(
 		'<label><input type="checkbox" name="opt_%1$s" id="opt_%1$s" value="1" %2$s> %3$s</label><br>',
 		esc_attr( $key ),
@@ -608,8 +678,8 @@ function hsa_checkbox( $key, $checked, $label ) {
  * @param string $key   Option key.
  * @param string $value Current value.
  */
-function hsa_color_field( $key, $value ) {
-	printf( '<input type="text" class="hsa-color" name="opt_%1$s" id="opt_%1$s" value="%2$s" data-default-color="">', esc_attr( $key ), esc_attr( $value ) );
+function hsam_color_field( $key, $value ) {
+	printf( '<input type="text" class="hsam-color" name="opt_%1$s" id="opt_%1$s" value="%2$s">', esc_attr( $key ), esc_attr( $value ) );
 }
 
 /**
@@ -617,168 +687,166 @@ function hsa_color_field( $key, $value ) {
  *
  * @param int $id Row ID (0 for new).
  */
-function hsa_view_fixed_form( $id ) {
-	$row = hsa_form_row( $id );
-	$o   = $row['hsa_id'] ? hsa_decode_fixed_options( (string) $row['hsa_options'] ) : hsa_fixed_defaults();
+function hsam_view_fixed_form( $id ) {
+	$row = hsam_form_row( $id, 'fixed' );
+	$o   = $row['id'] ? hsam_decode_fixed_options( $row['options'] ) : hsam_fixed_defaults();
 
-	hsa_form_open( 'hsa_save_fixed', (int) $row['hsa_id'], $row['hsa_id'] ? __( 'Edit fixed bar', 'horizontal-scrolling-announcement' ) : __( 'Add fixed bar', 'horizontal-scrolling-announcement' ) );
+	hsam_form_open( 'hsam_save_fixed', (int) $row['id'], $row['id'] ? __( 'Edit fixed bar', 'horizontal-scrolling-announcement-modernized' ) : __( 'Add fixed bar', 'horizontal-scrolling-announcement-modernized' ) );
 	?>
-	<div class="hsa-preview-wrap">
-		<strong><?php esc_html_e( 'Preview', 'horizontal-scrolling-announcement' ); ?></strong>
-		<div id="hsa-preview" class="hsa-fixed-bar"><div class="hsa-fixed-bar__content"></div></div>
+	<div class="hsam-preview-wrap">
+		<strong><?php esc_html_e( 'Preview', 'horizontal-scrolling-announcement-modernized' ); ?></strong>
+		<div id="hsam-preview" class="hsam-fixed-bar"><div class="hsam-fixed-bar__content"></div></div>
 	</div>
 
-	<h2><?php esc_html_e( 'Content', 'horizontal-scrolling-announcement' ); ?></h2>
+	<h2><?php esc_html_e( 'Content', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
 	<table class="form-table" role="presentation">
-		<?php hsa_common_form_fields( $row ); ?>
+		<?php hsam_common_form_fields( $row ); ?>
 	</table>
 
-	<h2><?php esc_html_e( 'Appearance', 'horizontal-scrolling-announcement' ); ?></h2>
+	<h2><?php esc_html_e( 'Appearance', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
 	<table class="form-table" role="presentation">
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Location', 'horizontal-scrolling-announcement' ); ?></th>
+			<th scope="row"><?php esc_html_e( 'Location', 'horizontal-scrolling-announcement-modernized' ); ?></th>
 			<td>
 				<?php
-				hsa_select(
-					'location',
+				hsam_select(
+					'opt_location',
 					$o['location'],
 					array(
-						'top'    => __( 'Top of the page', 'horizontal-scrolling-announcement' ),
-						'bottom' => __( 'Bottom of the page', 'horizontal-scrolling-announcement' ),
+						'top'    => __( 'Top of the page', 'horizontal-scrolling-announcement-modernized' ),
+						'bottom' => __( 'Bottom of the page', 'horizontal-scrolling-announcement-modernized' ),
 					)
 				);
-				hsa_select(
-					'position',
+				hsam_select(
+					'opt_position',
 					$o['position'],
 					array(
-						'fixed'    => __( 'Stays visible while scrolling', 'horizontal-scrolling-announcement' ),
-						'absolute' => __( 'Scrolls away with the page', 'horizontal-scrolling-announcement' ),
+						'fixed'    => __( 'Stays visible while scrolling', 'horizontal-scrolling-announcement-modernized' ),
+						'absolute' => __( 'Scrolls away with the page', 'horizontal-scrolling-announcement-modernized' ),
 					)
 				);
 				?>
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Text alignment', 'horizontal-scrolling-announcement' ); ?></th>
+			<th scope="row"><?php esc_html_e( 'Text alignment', 'horizontal-scrolling-announcement-modernized' ); ?></th>
 			<td>
 				<?php
-				hsa_select(
-					'text_align',
+				hsam_select(
+					'opt_text_align',
 					$o['text_align'],
 					array(
-						'center'  => __( 'Center', 'horizontal-scrolling-announcement' ),
-						'left'    => __( 'Left', 'horizontal-scrolling-announcement' ),
-						'right'   => __( 'Right', 'horizontal-scrolling-announcement' ),
-						'justify' => __( 'Justify', 'horizontal-scrolling-announcement' ),
+						'center'  => __( 'Center', 'horizontal-scrolling-announcement-modernized' ),
+						'left'    => __( 'Left', 'horizontal-scrolling-announcement-modernized' ),
+						'right'   => __( 'Right', 'horizontal-scrolling-announcement-modernized' ),
+						'justify' => __( 'Justify', 'horizontal-scrolling-announcement-modernized' ),
 					)
 				);
 				?>
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Text color', 'horizontal-scrolling-announcement' ); ?></th>
-			<td><?php hsa_color_field( 'text_color', $o['text_color'] ); ?></td>
+			<th scope="row"><?php esc_html_e( 'Text color', 'horizontal-scrolling-announcement-modernized' ); ?></th>
+			<td><?php hsam_color_field( 'text_color', $o['text_color'] ); ?></td>
 		</tr>
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Background color', 'horizontal-scrolling-announcement' ); ?></th>
-			<td><?php hsa_color_field( 'bg_color', $o['bg_color'] ); ?></td>
+			<th scope="row"><?php esc_html_e( 'Background color', 'horizontal-scrolling-announcement-modernized' ); ?></th>
+			<td><?php hsam_color_field( 'bg_color', $o['bg_color'] ); ?></td>
 		</tr>
 		<tr>
-			<th scope="row"><label for="opt_font_size"><?php esc_html_e( 'Font size (px)', 'horizontal-scrolling-announcement' ); ?></label></th>
+			<th scope="row"><label for="opt_font_size"><?php esc_html_e( 'Font size (px)', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 			<td>
 				<input type="number" min="8" max="72" name="opt_font_size" id="opt_font_size" class="small-text" value="<?php echo (int) $o['font_size']; ?>">
-				<?php hsa_checkbox( 'bold', $o['bold'], __( 'Bold text', 'horizontal-scrolling-announcement' ) ); ?>
+				<?php hsam_checkbox( 'bold', $o['bold'], __( 'Bold text', 'horizontal-scrolling-announcement-modernized' ) ); ?>
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><label for="opt_css_class"><?php esc_html_e( 'Extra CSS classes', 'horizontal-scrolling-announcement' ); ?></label></th>
+			<th scope="row"><label for="opt_css_class"><?php esc_html_e( 'Extra CSS classes', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 			<td><input type="text" name="opt_css_class" id="opt_css_class" class="regular-text" value="<?php echo esc_attr( $o['css_class'] ); ?>"></td>
 		</tr>
 		<tr>
-			<th scope="row"><label for="opt_custom_css"><?php esc_html_e( 'Extra inline CSS', 'horizontal-scrolling-announcement' ); ?></label></th>
-			<td>
-				<input type="text" name="opt_custom_css" id="opt_custom_css" class="large-text code" placeholder="padding: 8px 0; border-bottom: 1px solid #000;" value="<?php echo esc_attr( $o['custom_css'] ); ?>">
-			</td>
+			<th scope="row"><label for="opt_custom_css"><?php esc_html_e( 'Extra inline CSS', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
+			<td><input type="text" name="opt_custom_css" id="opt_custom_css" class="large-text code" placeholder="padding: 8px 0; border-bottom: 1px solid #000;" value="<?php echo esc_attr( $o['custom_css'] ); ?>"></td>
 		</tr>
 	</table>
 
-	<h2><?php esc_html_e( 'Call-to-action button', 'horizontal-scrolling-announcement' ); ?></h2>
+	<h2><?php esc_html_e( 'Call-to-action button', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
 	<table class="form-table" role="presentation">
 		<tr>
-			<th scope="row"><label for="opt_cta_text"><?php esc_html_e( 'Button text', 'horizontal-scrolling-announcement' ); ?></label></th>
+			<th scope="row"><label for="opt_cta_text"><?php esc_html_e( 'Button text', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 			<td><input type="text" name="opt_cta_text" id="opt_cta_text" class="regular-text" value="<?php echo esc_attr( $o['cta_text'] ); ?>"></td>
 		</tr>
 		<tr>
-			<th scope="row"><label for="opt_cta_link"><?php esc_html_e( 'Button link', 'horizontal-scrolling-announcement' ); ?></label></th>
+			<th scope="row"><label for="opt_cta_link"><?php esc_html_e( 'Button link', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 			<td><input type="url" name="opt_cta_link" id="opt_cta_link" class="large-text" placeholder="https://" value="<?php echo esc_attr( $o['cta_link'] ); ?>"></td>
 		</tr>
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Button position', 'horizontal-scrolling-announcement' ); ?></th>
+			<th scope="row"><?php esc_html_e( 'Button position', 'horizontal-scrolling-announcement-modernized' ); ?></th>
 			<td>
 				<?php
-				hsa_select(
-					'cta_position',
+				hsam_select(
+					'opt_cta_position',
 					$o['cta_position'],
 					array(
-						'after'  => __( 'After the text', 'horizontal-scrolling-announcement' ),
-						'before' => __( 'Before the text', 'horizontal-scrolling-announcement' ),
+						'after'  => __( 'After the text', 'horizontal-scrolling-announcement-modernized' ),
+						'before' => __( 'Before the text', 'horizontal-scrolling-announcement-modernized' ),
 					)
 				);
 				?>
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Button color', 'horizontal-scrolling-announcement' ); ?></th>
-			<td><?php hsa_color_field( 'button_color', $o['button_color'] ); ?></td>
+			<th scope="row"><?php esc_html_e( 'Button color', 'horizontal-scrolling-announcement-modernized' ); ?></th>
+			<td><?php hsam_color_field( 'button_color', $o['button_color'] ); ?></td>
 		</tr>
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Button text color', 'horizontal-scrolling-announcement' ); ?></th>
-			<td><?php hsa_color_field( 'button_text_color', $o['button_text_color'] ); ?></td>
+			<th scope="row"><?php esc_html_e( 'Button text color', 'horizontal-scrolling-announcement-modernized' ); ?></th>
+			<td><?php hsam_color_field( 'button_text_color', $o['button_text_color'] ); ?></td>
 		</tr>
 	</table>
 
-	<h2><?php esc_html_e( 'Where to show it', 'horizontal-scrolling-announcement' ); ?></h2>
+	<h2><?php esc_html_e( 'Where to show it', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
 	<table class="form-table" role="presentation">
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Pages', 'horizontal-scrolling-announcement' ); ?></th>
+			<th scope="row"><?php esc_html_e( 'Pages', 'horizontal-scrolling-announcement-modernized' ); ?></th>
 			<td>
 				<?php
-				hsa_select(
-					'display_on',
+				hsam_select(
+					'opt_display_on',
 					$o['display_on'],
 					array(
-						'all'  => __( 'Whole site', 'horizontal-scrolling-announcement' ),
-						'home' => __( 'Home page only', 'horizontal-scrolling-announcement' ),
-						'ids'  => __( 'Only these posts/pages', 'horizontal-scrolling-announcement' ),
+						'all'  => __( 'Whole site', 'horizontal-scrolling-announcement-modernized' ),
+						'home' => __( 'Home page only', 'horizontal-scrolling-announcement-modernized' ),
+						'ids'  => __( 'Only these posts/pages', 'horizontal-scrolling-announcement-modernized' ),
 					)
 				);
 				?>
 				<p><input type="text" name="opt_post_ids" id="opt_post_ids" class="regular-text" placeholder="12, 34, 56" value="<?php echo esc_attr( $o['post_ids'] ); ?>"></p>
-				<p class="description"><?php esc_html_e( 'Post or page IDs, separated by commas (used with "Only these posts/pages").', 'horizontal-scrolling-announcement' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Post or page IDs, separated by commas (used with "Only these posts/pages").', 'horizontal-scrolling-announcement-modernized' ); ?></p>
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Visitors', 'horizontal-scrolling-announcement' ); ?></th>
+			<th scope="row"><?php esc_html_e( 'Visitors', 'horizontal-scrolling-announcement-modernized' ); ?></th>
 			<td>
 				<?php
-				hsa_checkbox( 'show_only_mobile', $o['show_only_mobile'], __( 'Only on mobile devices', 'horizontal-scrolling-announcement' ) );
-				hsa_checkbox( 'hide_on_mobile', $o['hide_on_mobile'], __( 'Hide on mobile devices', 'horizontal-scrolling-announcement' ) );
-				hsa_checkbox( 'show_only_google', $o['show_only_google'], __( 'Only for visitors coming from Google', 'horizontal-scrolling-announcement' ) );
+				hsam_checkbox( 'show_only_mobile', $o['show_only_mobile'], __( 'Only on mobile devices', 'horizontal-scrolling-announcement-modernized' ) );
+				hsam_checkbox( 'hide_on_mobile', $o['hide_on_mobile'], __( 'Hide on mobile devices', 'horizontal-scrolling-announcement-modernized' ) );
+				hsam_checkbox( 'show_only_google', $o['show_only_google'], __( 'Only for visitors coming from Google', 'horizontal-scrolling-announcement-modernized' ) );
 				?>
-				<p class="description"><?php esc_html_e( 'These checks happen on the server, so a page cache can serve the wrong variant.', 'horizontal-scrolling-announcement' ); ?></p>
+				<p class="description"><?php esc_html_e( 'These checks happen on the server, so a page cache (e.g. WP Rocket) can serve the wrong variant.', 'horizontal-scrolling-announcement-modernized' ); ?></p>
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Social icons', 'horizontal-scrolling-announcement' ); ?></th>
+			<th scope="row"><?php esc_html_e( 'Social icons', 'horizontal-scrolling-announcement-modernized' ); ?></th>
 			<td>
 				<?php
-				hsa_checkbox( 'show_social_icons', $o['show_social_icons'], __( 'Show social icons (links are set under Settings)', 'horizontal-scrolling-announcement' ) );
-				hsa_select(
-					'social_icons_align',
+				hsam_checkbox( 'show_social_icons', $o['show_social_icons'], __( 'Show social icons (links are set under Settings)', 'horizontal-scrolling-announcement-modernized' ) );
+				hsam_select(
+					'opt_social_icons_align',
 					$o['social_icons_align'],
 					array(
-						'right' => __( 'Right', 'horizontal-scrolling-announcement' ),
-						'left'  => __( 'Left', 'horizontal-scrolling-announcement' ),
+						'right' => __( 'Right', 'horizontal-scrolling-announcement-modernized' ),
+						'left'  => __( 'Left', 'horizontal-scrolling-announcement-modernized' ),
 					)
 				);
 				?>
@@ -791,81 +859,135 @@ function hsa_view_fixed_form( $id ) {
 }
 
 /**
- * Default settings page.
+ * Settings page.
  */
-function hsa_view_settings() {
-	$text_fields = array(
-		'hsa_title'          => __( 'Default widget title', 'horizontal-scrolling-announcement' ),
-		'hsa_style'          => __( 'Ticker inline CSS (e.g. color:#c00; font-weight:bold;)', 'horizontal-scrolling-announcement' ),
-		'hsa_noannouncement' => __( 'Text shown when there is no announcement (empty = show nothing)', 'horizontal-scrolling-announcement' ),
-	);
-	$url_fields  = array(
-		'hsa_fb_page_url'         => 'Facebook',
-		'hsa_youtube_channel_url' => 'YouTube',
-		'hsa_twitter_url'         => 'X (Twitter)',
-	);
-	$caps        = array(
-		'manage_options'    => __( 'Administrators', 'horizontal-scrolling-announcement' ),
-		'edit_others_pages' => __( 'Administrators and editors', 'horizontal-scrolling-announcement' ),
-		'edit_posts'        => __( 'Administrators, editors, authors and contributors', 'horizontal-scrolling-announcement' ),
-	);
-	?>
-	<h1><?php esc_html_e( 'Horizontal Scrolling settings', 'horizontal-scrolling-announcement' ); ?></h1>
-	<p><a href="<?php echo esc_url( hsa_admin_url() ); ?>">&larr; <?php esc_html_e( 'Back to the list', 'horizontal-scrolling-announcement' ); ?></a></p>
-	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-		<input type="hidden" name="action" value="hsa_save_settings">
-		<?php wp_nonce_field( 'hsa_save_settings' ); ?>
+function hsam_view_settings() {
+	global $wpdb;
+	$s     = hsam_settings();
+	$table = hsam_table();
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+	$groups = $wpdb->get_col( "SELECT DISTINCT group_name FROM {$table} WHERE type = 'scroll' ORDER BY group_name" );
 
-		<h2><?php esc_html_e( 'Scrolling ticker', 'horizontal-scrolling-announcement' ); ?></h2>
+	$group_choices = array( '' => __( 'All groups', 'horizontal-scrolling-announcement-modernized' ) );
+	foreach ( $groups as $g ) {
+		$group_choices[ $g ] = $g;
+	}
+	if ( '' !== $s['auto_group'] && ! isset( $group_choices[ $s['auto_group'] ] ) ) {
+		$group_choices[ $s['auto_group'] ] = $s['auto_group'];
+	}
+	?>
+	<h1><?php esc_html_e( 'Scrolling Announcement settings', 'horizontal-scrolling-announcement-modernized' ); ?></h1>
+	<p><a href="<?php echo esc_url( hsam_admin_url() ); ?>">&larr; <?php esc_html_e( 'Back to the list', 'horizontal-scrolling-announcement-modernized' ); ?></a></p>
+	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<input type="hidden" name="action" value="hsam_save_settings">
+		<?php wp_nonce_field( 'hsam_save_settings' ); ?>
+
+		<h2 id="hsam-placement"><?php esc_html_e( 'Where the ticker appears', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
 		<table class="form-table" role="presentation">
 			<tr>
-				<th scope="row"><label for="hsa_scrollamount"><?php esc_html_e( 'Scroll amount', 'horizontal-scrolling-announcement' ); ?></label></th>
-				<td><input type="number" min="1" max="999" name="hsa_scrollamount" id="hsa_scrollamount" class="small-text" value="<?php echo (int) hsa_setting( 'hsa_scrollamount' ); ?>">
-				<p class="description"><?php esc_html_e( 'Pixels per step; higher is faster. Default 2.', 'horizontal-scrolling-announcement' ); ?></p></td>
-			</tr>
-			<tr>
-				<th scope="row"><label for="hsa_scrolldelay"><?php esc_html_e( 'Scroll delay (ms)', 'horizontal-scrolling-announcement' ); ?></label></th>
-				<td><input type="number" min="1" max="999" name="hsa_scrolldelay" id="hsa_scrolldelay" class="small-text" value="<?php echo (int) hsa_setting( 'hsa_scrolldelay' ); ?>">
-				<p class="description"><?php esc_html_e( 'Time between steps; values under 60 behave like 60, as in the old marquee. Default 5.', 'horizontal-scrolling-announcement' ); ?></p></td>
-			</tr>
-			<tr>
-				<th scope="row"><label for="hsa_direction"><?php esc_html_e( 'Direction', 'horizontal-scrolling-announcement' ); ?></label></th>
+				<th scope="row"><?php esc_html_e( 'Placement', 'horizontal-scrolling-announcement-modernized' ); ?></th>
 				<td>
-					<select name="hsa_direction" id="hsa_direction">
-						<option value="left" <?php selected( hsa_setting( 'hsa_direction' ), 'left' ); ?>><?php esc_html_e( 'Right to left', 'horizontal-scrolling-announcement' ); ?></option>
-						<option value="right" <?php selected( hsa_setting( 'hsa_direction' ), 'right' ); ?>><?php esc_html_e( 'Left to right', 'horizontal-scrolling-announcement' ); ?></option>
-					</select>
+					<fieldset>
+						<?php foreach ( hsam_auto_modes() as $mode => $label ) : ?>
+							<label><input type="radio" name="auto_mode" value="<?php echo esc_attr( $mode ); ?>" <?php checked( $s['auto_mode'], $mode ); ?>> <?php echo esc_html( $label ); ?></label><br>
+						<?php endforeach; ?>
+					</fieldset>
+					<p class="description"><?php esc_html_e( 'Shortcodes, widgets and theme code always work. "Top of every page" needs a theme that supports wp_body_open (all current themes do).', 'horizontal-scrolling-announcement-modernized' ); ?></p>
 				</td>
 			</tr>
-			<?php foreach ( $text_fields as $key => $label ) : ?>
-				<tr>
-					<th scope="row"><label for="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label></th>
-					<td><input type="text" name="<?php echo esc_attr( $key ); ?>" id="<?php echo esc_attr( $key ); ?>" class="large-text" value="<?php echo esc_attr( hsa_setting( $key ) ); ?>"></td>
-				</tr>
-			<?php endforeach; ?>
+			<tr class="hsam-auto-only">
+				<th scope="row"><label for="auto_group"><?php esc_html_e( 'Group to show', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
+				<td><?php hsam_select( 'auto_group', $s['auto_group'], $group_choices ); ?></td>
+			</tr>
+			<tr class="hsam-auto-only">
+				<th scope="row"><label for="auto_where"><?php esc_html_e( 'On which pages', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
+				<td>
+					<?php
+					hsam_select(
+						'auto_where',
+						$s['auto_where'],
+						array(
+							'all'      => __( 'Every page', 'horizontal-scrolling-announcement-modernized' ),
+							'home'     => __( 'Home page only', 'horizontal-scrolling-announcement-modernized' ),
+							'singular' => __( 'Single posts and pages only', 'horizontal-scrolling-announcement-modernized' ),
+						)
+					);
+					?>
+				</td>
+			</tr>
 		</table>
 
-		<h2><?php esc_html_e( 'Social links for fixed bars', 'horizontal-scrolling-announcement' ); ?></h2>
+		<h2><?php esc_html_e( 'Ticker defaults', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
 		<table class="form-table" role="presentation">
-			<?php foreach ( $url_fields as $key => $label ) : ?>
+			<tr>
+				<th scope="row"><label for="scroll_amount"><?php esc_html_e( 'Scroll amount', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
+				<td><input type="number" min="1" max="999" name="scroll_amount" id="scroll_amount" class="small-text" value="<?php echo (int) $s['scroll_amount']; ?>">
+				<p class="description"><?php esc_html_e( 'Pixels per step; higher is faster. Default 2.', 'horizontal-scrolling-announcement-modernized' ); ?></p></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="scroll_delay"><?php esc_html_e( 'Scroll delay (ms)', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
+				<td><input type="number" min="1" max="999" name="scroll_delay" id="scroll_delay" class="small-text" value="<?php echo (int) $s['scroll_delay']; ?>">
+				<p class="description"><?php esc_html_e( 'Time between steps; values under 60 behave like 60, as in the old plugin. Default 5.', 'horizontal-scrolling-announcement-modernized' ); ?></p></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="direction"><?php esc_html_e( 'Direction', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
+				<td>
+					<?php
+					hsam_select(
+						'direction',
+						$s['direction'],
+						array(
+							'left'  => __( 'Right to left', 'horizontal-scrolling-announcement-modernized' ),
+							'right' => __( 'Left to right', 'horizontal-scrolling-announcement-modernized' ),
+						)
+					);
+					?>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="style"><?php esc_html_e( 'Ticker inline CSS', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
+				<td><input type="text" name="style" id="style" class="large-text code" placeholder="color:#c00; font-weight:bold;" value="<?php echo esc_attr( $s['style'] ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="empty_text"><?php esc_html_e( 'Text when there is no announcement', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
+				<td><input type="text" name="empty_text" id="empty_text" class="large-text" value="<?php echo esc_attr( $s['empty_text'] ); ?>">
+				<p class="description"><?php esc_html_e( 'Leave empty to show nothing.', 'horizontal-scrolling-announcement-modernized' ); ?></p></td>
+			</tr>
+		</table>
+
+		<h2><?php esc_html_e( 'Social links for fixed bars', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<?php
+			foreach ( array(
+				'facebook_url' => 'Facebook',
+				'youtube_url'  => 'YouTube',
+				'x_url'        => 'X (Twitter)',
+			) as $key => $label ) :
+				?>
 				<tr>
 					<th scope="row"><label for="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label></th>
-					<td><input type="url" name="<?php echo esc_attr( $key ); ?>" id="<?php echo esc_attr( $key ); ?>" class="large-text" placeholder="https://" value="<?php echo esc_attr( hsa_setting( $key ) ); ?>"></td>
+					<td><input type="url" name="<?php echo esc_attr( $key ); ?>" id="<?php echo esc_attr( $key ); ?>" class="large-text" placeholder="https://" value="<?php echo esc_attr( $s[ $key ] ); ?>"></td>
 				</tr>
 			<?php endforeach; ?>
 		</table>
 
 		<?php if ( current_user_can( 'manage_options' ) ) : ?>
-			<h2><?php esc_html_e( 'Access', 'horizontal-scrolling-announcement' ); ?></h2>
+			<h2><?php esc_html_e( 'Access', 'horizontal-scrolling-announcement-modernized' ); ?></h2>
 			<table class="form-table" role="presentation">
 				<tr>
-					<th scope="row"><label for="hsa_capability"><?php esc_html_e( 'Who can manage announcements', 'horizontal-scrolling-announcement' ); ?></label></th>
+					<th scope="row"><label for="capability"><?php esc_html_e( 'Who can manage announcements', 'horizontal-scrolling-announcement-modernized' ); ?></label></th>
 					<td>
-						<select name="hsa_capability" id="hsa_capability">
-							<?php foreach ( $caps as $cap => $label ) : ?>
-								<option value="<?php echo esc_attr( $cap ); ?>" <?php selected( hsa_capability(), $cap ); ?>><?php echo esc_html( $label ); ?></option>
-							<?php endforeach; ?>
-						</select>
+						<?php
+						hsam_select(
+							'capability',
+							hsam_capability(),
+							array(
+								'manage_options'    => __( 'Administrators', 'horizontal-scrolling-announcement-modernized' ),
+								'edit_others_pages' => __( 'Administrators and editors', 'horizontal-scrolling-announcement-modernized' ),
+								'edit_posts'        => __( 'Administrators, editors, authors and contributors', 'horizontal-scrolling-announcement-modernized' ),
+							)
+						);
+						?>
 					</td>
 				</tr>
 			</table>
