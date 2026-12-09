@@ -1,0 +1,18 @@
+.hsa-wrap .hsa-table .column-primary { width: 50%; }
+.hsa-wrap .hsa-help code { user-select: all; }
+.hsa-wrap .hsa-footer { margin-top: 2em; color: #646970; }
+.hsa-wrap select + select { margin-left: 6px; }
+
+.hsa-preview-wrap {
+	position: sticky;
+	top: 32px;
+	z-index: 10;
+	background: #f0f0f1;
+	padding: 8px 0;
+}
+
+.hsa-preview-wrap .hsa-fixed-bar {
+	position: relative !important;
+	margin-top: 6px;
+	border: 1px dashed #c3c4c7;
+}
