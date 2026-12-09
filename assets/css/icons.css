@@ -1,0 +1,20 @@
+/* Social icons (Fontello subset bundled with the plugin; no external requests). */
+@font-face {
+	font-family: 'hsam-icons';
+	src: url('../font/fontello.woff2') format('woff2'),
+	     url('../font/fontello.woff') format('woff');
+	font-weight: normal;
+	font-style: normal;
+	font-display: swap;
+}
+
+.hsam-social [class^="hsam-icon-"]::before {
+	font-family: 'hsam-icons';
+	font-style: normal;
+	font-weight: normal;
+	line-height: 1;
+}
+
+.hsam-social .hsam-icon-twitter::before      { content: '\f099'; }
+.hsam-social .hsam-icon-facebook::before     { content: '\f09a'; }
+.hsam-social .hsam-icon-youtube-play::before { content: '\f16a'; }

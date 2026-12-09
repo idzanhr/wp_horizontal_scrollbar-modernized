@@ -1,0 +1,27 @@
+.hsam-wrap .hsam-table .column-primary { width: 50%; }
+.hsam-wrap .hsam-help code { user-select: all; }
+.hsam-wrap .hsam-footer { margin-top: 2em; color: #646970; }
+.hsam-wrap select + select { margin-left: 6px; }
+
+.hsam-preview-wrap {
+	position: sticky;
+	top: 32px;
+	z-index: 10;
+	background: #f0f0f1;
+	padding: 8px 0;
+}
+
+.hsam-preview-wrap .hsam-fixed-bar {
+	position: relative !important;
+	margin-top: 6px;
+	border: 1px dashed #c3c4c7;
+}
+.hsam-wrap .hsam-copy { cursor: copy; position: relative; display: inline-block; margin: 2px 0; }
+.hsam-wrap .hsam-copy[data-copied]::after {
+	content: attr(data-copied);
+	position: absolute; left: 100%; margin-left: 6px;
+	background: #1d2327; color: #fff; padding: 0 6px; border-radius: 3px; font-family: sans-serif;
+}
+.hsam-wrap .hsam-howto { background: #fff; border: 1px solid #c3c4c7; padding: 4px 16px 8px; margin: 16px 0 24px; }
+.hsam-wrap .hsam-import h2 { margin: 0.8em 0 0.4em; }
+.hsam-wrap .hsam-copy { white-space: nowrap; }

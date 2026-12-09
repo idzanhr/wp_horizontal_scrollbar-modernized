@@ -1,0 +1,123 @@
+/* Horizontal Scrolling Announcement – front end. */
+
+/* Scrolling ticker (replaces the obsolete <marquee> element). */
+.hsam-ticker {
+	overflow: hidden;
+	white-space: nowrap;
+	width: 100%;
+	--hsam-duration: 20s;
+}
+
+.hsam-ticker__track {
+	display: inline-block;
+	padding-left: 100%; /* start just outside the right edge */
+	animation: hsam-scroll var(--hsam-duration) linear infinite;
+	will-change: transform;
+}
+
+.hsam-ticker--right .hsam-ticker__track {
+	animation-direction: reverse;
+}
+
+.hsam-ticker:hover .hsam-ticker__track,
+.hsam-ticker:focus-within .hsam-ticker__track {
+	animation-play-state: paused;
+}
+
+.hsam-ticker__item + .hsam-ticker__item {
+	margin-left: 2em;
+}
+
+@keyframes hsam-scroll {
+	from { transform: translateX(0); }
+	to   { transform: translateX(-100%); }
+}
+
+/* Respect the visitor's "reduce motion" preference: show the text, no movement. */
+@media (prefers-reduced-motion: reduce) {
+	.hsam-ticker {
+		white-space: normal;
+	}
+	.hsam-ticker__track {
+		animation: none;
+		padding-left: 0;
+	}
+}
+
+/* Fixed bars. */
+.hsam-fixed-bar {
+	box-sizing: border-box;
+	left: 0;
+	width: 100%;
+	z-index: 99999;
+	padding: 8px 12px;
+	line-height: 1.4;
+}
+
+.hsam-fixed-bar a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.hsam-fixed-bar a:hover,
+.hsam-fixed-bar a:focus {
+	text-decoration: underline;
+}
+
+.hsam-fixed-bar__content {
+	display: block;
+}
+
+.hsam-fixed-bar .hsam-button {
+	display: inline-block;
+	margin: 0 10px;
+	padding: 0.3em 0.8em;
+	border-radius: 5px;
+	background-color: #dc143c;
+	color: #fff;
+	text-decoration: none;
+}
+
+.hsam-fixed-bar .hsam-button:hover,
+.hsam-fixed-bar .hsam-button:focus {
+	filter: brightness(0.9);
+	text-decoration: none;
+}
+
+.hsam-social {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	display: flex;
+	gap: 6px;
+}
+
+.hsam-social--right { right: 10px; }
+.hsam-social--left  { left: 10px; }
+
+.hsam-fixed-bar .hsam-social__link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	background: #fff;
+	color: #000;
+	text-decoration: none;
+}
+
+@media (max-width: 600px) {
+	.hsam-social {
+		position: static;
+		transform: none;
+		justify-content: center;
+		margin-bottom: 4px;
+	}
+}
+
+/* Automatic placement wrapper. */
+.hsam-auto--top,
+.hsam-auto--footer {
+	padding: 6px 12px;
+}
